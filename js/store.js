@@ -2,7 +2,6 @@ import { firebaseConfig, isFirebaseConfigured } from './firebase-config.js';
 
 export const DEFAULT_CATEGORIES = [
   { id: 'casamento', name: 'Casamento', emoji: '💍', isDefault: true },
-  { id: 'enxoval', name: 'Enxoval', emoji: '🏠', isDefault: true },
   { id: 'compras', name: 'Compras', emoji: '🛒', isDefault: true },
   { id: 'tarefas', name: 'Tarefas', emoji: '✅', isDefault: true },
   { id: 'ideias', name: 'Ideias', emoji: '💡', isDefault: true }

@@ -12,8 +12,8 @@ service cloud.firestore {
     // E o e-mail for exatamente o da May ou o do John (em letras minúsculas!)
     function isMayOrJohn() {
       return request.auth != null
-        && request.auth.token.email_verified == true
-        && request.auth.token.email in [
+        && request.auth.token.email != null
+        && request.auth.token.email.lower() in [
           'email-da-may@gmail.com',
           'email-do-john@gmail.com'
         ];

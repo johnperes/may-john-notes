@@ -1,33 +1,52 @@
 :root {
-  --bg: #fdf8f5;
-  --bg-elevated: #ffffff;
-  --bg-subtle: #f5ebe5;
-  --text: #2a211d;
-  --text-muted: #7a6a63;
-  --border: #eadcd5;
-  --primary: #d96b52;
-  --primary-hover: #c4573e;
-  --primary-soft: #fbeae5;
-  --danger: #d64545;
-  --danger-soft: #fdeaea;
+  /* Paleta Oficial:
+     Esmeralda: #00544A | Marsala: #801525 | Terracota: #A63803
+     Âmbar:     #F27C0E | Areia:   #CCAD91 | Marfim:    #F3F0E9 */
+  --palette-emerald: #00544a;
+  --palette-burgundy: #801525;
+  --palette-terracotta: #a63803;
+  --palette-amber: #f27c0e;
+  --palette-sand: #ccad91;
 
-  /* Identidade May & John */
-  --may-bg: #fce7f3;
-  --may-text: #be185d;
-  --john-bg: #e0e7ff;
-  --john-text: #3730a3;
+  --bg: #f3f0e9;
+  --bg-elevated: #fbfaf7;
+  --bg-subtle: #e7dfd3;
+  --text: #1f2422;
+  --text-muted: #665c52;
+  --border: #d6c5b3;
 
-  /* Cores de cartões */
-  --card-default: #ffffff;
-  --card-rose: #fff0f3;
-  --card-sand: #fef6e6;
-  --card-sage: #eef7f0;
-  --card-sky: #edf6fd;
-  --card-lavender: #f4effc;
+  --primary: #00544a;
+  --primary-hover: #003e37;
+  --primary-soft: #dfeeec;
+  --accent-warm: #a63803;
+  --accent-amber: #f27c0e;
 
-  --shadow-sm: 0 2px 8px rgba(64, 38, 28, 0.05);
-  --shadow-md: 0 8px 24px rgba(64, 38, 28, 0.09);
-  --shadow-lg: 0 18px 42px rgba(42, 33, 29, 0.16);
+  --danger: #801525;
+  --danger-soft: #f4e3e6;
+
+  /* Identidade May (Marsala) & John (Esmeralda) */
+  --may-bg: #f4e2e5;
+  --may-text: #801525;
+  --john-bg: #dcefed;
+  --john-text: #00544a;
+
+  /* Cores de cartões baseadas nos 5 tons da paleta */
+  --card-default: #fbfaf7;
+  --card-emerald: #e4f0ee;
+  --card-burgundy: #f5e6e8;
+  --card-terracotta: #f8eae3;
+  --card-amber: #fdf0e2;
+  --card-sand: #efe6dc;
+
+  --card-border-emerald: #9ec7c1;
+  --card-border-burgundy: #d9afb6;
+  --card-border-terracotta: #e3bba8;
+  --card-border-amber: #f2cb9f;
+  --card-border-sand: #ccad91;
+
+  --shadow-sm: 0 2px 8px rgba(31, 36, 34, 0.06);
+  --shadow-md: 0 8px 24px rgba(31, 36, 34, 0.11);
+  --shadow-lg: 0 18px 42px rgba(31, 36, 34, 0.18);
   --radius-sm: 10px;
   --radius-md: 16px;
   --radius-lg: 22px;
@@ -35,33 +54,43 @@
 }
 
 [data-theme="dark"] {
-  --bg: #181413;
-  --bg-elevated: #231e1c;
-  --bg-subtle: #2e2724;
-  --text: #f6efec;
-  --text-muted: #a99b94;
-  --border: #382f2c;
-  --primary: #e57a5f;
-  --primary-hover: #f08b72;
-  --primary-soft: #3b241f;
-  --danger: #ef6b6b;
-  --danger-soft: #3d2020;
+  --bg: #141918;
+  --bg-elevated: #1d2422;
+  --bg-subtle: #27302d;
+  --text: #f3f0e9;
+  --text-muted: #b5aa9e;
+  --border: #333e3a;
 
-  --may-bg: #451a32;
-  --may-text: #f9a8d4;
-  --john-bg: #1e264d;
-  --john-text: #a5b4fc;
+  --primary: #0f7a6d;
+  --primary-hover: #149182;
+  --primary-soft: #133531;
+  --accent-warm: #d95a1e;
+  --accent-amber: #f27c0e;
 
-  --card-default: #231e1c;
-  --card-rose: #2f1f24;
-  --card-sand: #2e271c;
-  --card-sage: #1d2b22;
-  --card-sky: #1c2833;
-  --card-lavender: #272033;
+  --danger: #e06c7d;
+  --danger-soft: #3b171e;
 
-  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.25);
-  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.35);
-  --shadow-lg: 0 18px 44px rgba(0, 0, 0, 0.55);
+  --may-bg: #45151e;
+  --may-text: #f5b5c0;
+  --john-bg: #0e3833;
+  --john-text: #8ce0d5;
+
+  --card-default: #1d2422;
+  --card-emerald: #142c29;
+  --card-burgundy: #2d171b;
+  --card-terracotta: #2e1d15;
+  --card-amber: #2f2315;
+  --card-sand: #29241e;
+
+  --card-border-emerald: #1f5750;
+  --card-border-burgundy: #5e242e;
+  --card-border-terracotta: #6b3116;
+  --card-border-amber: #734514;
+  --card-border-sand: #57493b;
+
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.28);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.38);
+  --shadow-lg: 0 18px 44px rgba(0, 0, 0, 0.58);
 }
 
 *,
@@ -351,19 +380,23 @@ button {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #22c55e;
+  background: var(--palette-emerald);
+}
+
+[data-theme="dark"] .sync-dot {
+  background: #2dd4bf;
 }
 
 .sync-badge[data-status="offline"] .sync-dot {
-  background: #f59e0b;
+  background: var(--palette-amber);
 }
 
 .sync-badge[data-status="local"] .sync-dot {
-  background: #6366f1;
+  background: var(--palette-terracotta);
 }
 
 .sync-badge[data-status="syncing"] .sync-dot {
-  background: var(--primary);
+  background: var(--palette-amber);
   animation: pulse 1s infinite;
 }
 
@@ -513,7 +546,8 @@ button {
 
 .cat-chip-add {
   border-style: dashed;
-  color: var(--primary);
+  border-color: var(--accent-warm);
+  color: var(--accent-warm);
   font-weight: 600;
 }
 
@@ -590,11 +624,30 @@ button {
   transform: scale(0.99);
 }
 
-.note-card[data-color="rose"] { background: var(--card-rose); }
-.note-card[data-color="sand"] { background: var(--card-sand); }
-.note-card[data-color="sage"] { background: var(--card-sage); }
-.note-card[data-color="sky"] { background: var(--card-sky); }
-.note-card[data-color="lavender"] { background: var(--card-lavender); }
+.note-card[data-color="emerald"],
+.note-card[data-color="sage"],
+.note-card[data-color="sky"] {
+  background: var(--card-emerald);
+  border-color: var(--card-border-emerald);
+}
+.note-card[data-color="burgundy"],
+.note-card[data-color="rose"],
+.note-card[data-color="lavender"] {
+  background: var(--card-burgundy);
+  border-color: var(--card-border-burgundy);
+}
+.note-card[data-color="terracotta"] {
+  background: var(--card-terracotta);
+  border-color: var(--card-border-terracotta);
+}
+.note-card[data-color="amber"] {
+  background: var(--card-amber);
+  border-color: var(--card-border-amber);
+}
+.note-card[data-color="sand"] {
+  background: var(--card-sand);
+  border-color: var(--card-border-sand);
+}
 
 .card-top {
   display: flex;
@@ -692,7 +745,7 @@ button {
 
 .card-progress-bar {
   height: 100%;
-  background: var(--primary);
+  background: linear-gradient(90deg, var(--accent-warm), var(--accent-amber));
   border-radius: var(--radius-pill);
   transition: width 0.2s ease;
 }
@@ -796,8 +849,8 @@ button {
 
 .fab-secondary {
   background: var(--bg-elevated);
-  color: var(--text);
-  border: 1px solid var(--border);
+  color: var(--accent-warm);
+  border: 1.5px solid var(--border);
 }
 
 /* ==============================
@@ -881,11 +934,15 @@ button {
   }
 }
 
-.editor-sheet[data-color="rose"] { background: var(--card-rose); }
+.editor-sheet[data-color="emerald"],
+.editor-sheet[data-color="sage"],
+.editor-sheet[data-color="sky"] { background: var(--card-emerald); }
+.editor-sheet[data-color="burgundy"],
+.editor-sheet[data-color="rose"],
+.editor-sheet[data-color="lavender"] { background: var(--card-burgundy); }
+.editor-sheet[data-color="terracotta"] { background: var(--card-terracotta); }
+.editor-sheet[data-color="amber"] { background: var(--card-amber); }
 .editor-sheet[data-color="sand"] { background: var(--card-sand); }
-.editor-sheet[data-color="sage"] { background: var(--card-sage); }
-.editor-sheet[data-color="sky"] { background: var(--card-sky); }
-.editor-sheet[data-color="lavender"] { background: var(--card-lavender); }
 
 .editor-topbar {
   display: flex;
@@ -963,23 +1020,25 @@ button {
 }
 
 .color-dot {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
-  border: 2px solid rgba(125, 100, 90, 0.3);
+  border: 2px solid var(--bg-elevated);
+  box-shadow: 0 0 0 1px rgba(102, 92, 82, 0.32);
   padding: 0;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
 }
 
-.color-dot[data-color="default"] { background: var(--card-default); }
-.color-dot[data-color="rose"] { background: #ffdce5; }
-.color-dot[data-color="sand"] { background: #fce8c3; }
-.color-dot[data-color="sage"] { background: #d4eed9; }
-.color-dot[data-color="sky"] { background: #d4eafc; }
-.color-dot[data-color="lavender"] { background: #e6dafc; }
+.color-dot[data-color="default"] { background: #f3f0e9; }
+.color-dot[data-color="emerald"] { background: #00544a; }
+.color-dot[data-color="burgundy"] { background: #801525; }
+.color-dot[data-color="terracotta"] { background: #a63803; }
+.color-dot[data-color="amber"] { background: #f27c0e; }
+.color-dot[data-color="sand"] { background: #ccad91; }
 
 .color-dot.active {
-  border-color: var(--primary);
-  transform: scale(1.14);
+  box-shadow: 0 0 0 2.5px var(--text);
+  transform: scale(1.16);
 }
 
 .editor-title {
@@ -1044,7 +1103,7 @@ button {
 .checklist-progress-fill {
   height: 100%;
   width: 0%;
-  background: var(--primary);
+  background: linear-gradient(90deg, var(--accent-warm), var(--accent-amber));
   transition: width 0.2s ease;
 }
 

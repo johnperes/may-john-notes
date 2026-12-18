@@ -179,7 +179,7 @@ function applyTheme(theme) {
   el.iconSun.classList.toggle('hidden', theme !== 'dark');
   const metaTheme = document.getElementById('meta-theme-color');
   if (metaTheme) {
-    metaTheme.setAttribute('content', theme === 'dark' ? '#181413' : '#D96B52');
+    metaTheme.setAttribute('content', theme === 'dark' ? '#141918' : '#00544A');
   }
 }
 
@@ -488,6 +488,16 @@ function openEditor(existingNote = null, defaultType = 'note') {
         createdBy: store.getPersona() || 'May',
         createdAt: null
       };
+
+  const LEGACY_COLOR_MAP = {
+    rose: 'burgundy',
+    lavender: 'burgundy',
+    sage: 'emerald',
+    sky: 'emerald'
+  };
+  if (draft.color && LEGACY_COLOR_MAP[draft.color]) {
+    draft.color = LEGACY_COLOR_MAP[draft.color];
+  }
 
   draftDirty = false;
   syncEditorDOMFromDraft();

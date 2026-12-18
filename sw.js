@@ -1,4 +1,4 @@
-const CACHE_NAME = 'may-john-notes-v2';
+const CACHE_NAME = 'may-john-notes-v3';
 const APP_SHELL = [
   './',
   './index.html',
