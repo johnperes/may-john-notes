@@ -1,0 +1,39 @@
+rules_version = '2';
+
+// ⚠️ IMPORTANTE (PRIVACIDADE NO GITHUB):
+// NÃO salve seus e-mails reais neste arquivo antes de dar commit no GitHub!
+// Copie este conteúdo, cole direto no painel do Firebase (Firestore -> Rules)
+// e substitua os 2 e-mails SOMENTE lá dentro do painel do Firebase.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Só permite leitura e escrita se estiver logado com Google
+    // E o e-mail for exatamente o da May ou o do John (em letras minúsculas!)
+    function isMayOrJohn() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email in [
+          'email-da-may@gmail.com',
+          'email-do-john@gmail.com'
+        ];
+    }
+
+    match /profiles/{userId} {
+      allow read, write: if isMayOrJohn() && request.auth.uid == userId;
+    }
+
+    match /notes/{noteId} {
+      allow read, write: if isMayOrJohn();
+    }
+
+    match /categories/{categoryId} {
+      allow read, write: if isMayOrJohn();
+    }
+
+    // Bloqueia qualquer outra coleção por padrão
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

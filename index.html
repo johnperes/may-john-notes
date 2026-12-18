@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>May &amp; John • Notas</title>
+  <meta name="description" content="Notas, listas e planos compartilhados de May &amp; John" />
+  <meta name="theme-color" content="#D96B52" id="meta-theme-color" />
+
+  <!-- iOS / Apple PWA -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="May &amp; John" />
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+
+  <!-- PWA Manifest & Favicon -->
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body>
+  <!-- TELA DE LOGIN / BOAS-VINDAS -->
+  <section id="auth-screen" class="auth-screen hidden" aria-label="Acesso ao aplicativo">
+    <div class="auth-card">
+      <div class="auth-logo">
+        <img src="./icons/icon.svg" alt="Ícone May & John Notes" width="68" height="68" />
+      </div>
+      <h1 class="brand-title">May &amp; John</h1>
+      <p class="auth-subtitle">Nossas notas, listas, compras e planos sincronizados em tempo real.</p>
+
+      <div id="auth-error" class="alert-box alert-error hidden" role="alert"></div>
+
+      <div id="firebase-configured-actions">
+        <button id="btn-google-login" class="btn btn-primary btn-full btn-lg" type="button">
+          <svg class="google-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <path fill="#EA4335" d="M12 5c1.6 0 3 .6 4.1 1.7l3.1-3.1C17.3 1.8 14.8 1 12 1 7.4 1 3.5 3.6 1.6 7.4l3.7 2.8C6.2 7.2 8.9 5 12 5z"/>
+            <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.8-2.4 3.6l3.7 2.9c2.2-2 3.7-5 3.7-8.7z"/>
+            <path fill="#FBBC05" d="M5.3 14.8c-.2-.8-.4-1.6-.4-2.5s.2-1.7.4-2.5L1.6 7C.6 9 0 11.2 0 13.5s.6 4.5 1.6 6.5l3.7-2.9z"/>
+            <path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-3l-3.7-2.9c-1.1.7-2.5 1.2-4.3 1.2-3.1 0-5.8-2.1-6.7-5l-3.7 2.9C3.5 21.4 7.4 24 12 24z"/>
+          </svg>
+          <span>Entrar com Google</span>
+        </button>
+        <p class="auth-hint">Acesso restrito apenas aos e-mails da May e do John.</p>
+      </div>
+
+      <!-- Aviso amigável caso ainda não tenha colado o firebaseConfig -->
+      <div id="firebase-unconfigured-box" class="setup-callout hidden">
+        <div class="setup-callout-title">⚡ Falta conectar seu Firebase</div>
+        <p>Edite o arquivo <code>js/firebase-config.js</code> com as chaves do seu projeto Firebase gratuito para ativar a nuvem, ou teste tudo agora mesmo no modo local.</p>
+        <div class="setup-callout-actions">
+          <button id="btn-demo-mode" class="btn btn-primary btn-full" type="button">
+            Testar App no Modo Local
+          </button>
+          <button id="btn-open-setup-help" class="btn btn-ghost btn-full" type="button">
+            Ver como configurar em 3 min
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ESCOLHA DE PERFIL (caso e-mail ainda não esteja mapeado em firebase-config.js ou no Modo Local) -->
+  <div id="profile-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="profile-modal-title">
+    <div class="modal-sheet modal-compact">
+      <h2 id="profile-modal-title">Quem está usando este aparelho?</h2>
+      <p class="modal-desc">Isso identifica quem criou ou marcou cada nota e item das listas.</p>
+      <div class="persona-picker">
+        <button type="button" class="persona-card persona-may" data-persona="May">
+          <span class="persona-avatar">M</span>
+          <span class="persona-name">May</span>
+        </button>
+        <button type="button" class="persona-card persona-john" data-persona="John">
+          <span class="persona-avatar">J</span>
+          <span class="persona-name">John</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- APLICATIVO PRINCIPAL -->
+  <div id="app-shell" class="app-shell hidden">
+    <!-- TOP BAR -->
+    <header class="topbar">
+      <div class="topbar-main">
+        <div class="brand-group">
+          <h1 class="app-title">May &amp; John</h1>
+          <div id="sync-badge" class="sync-badge" title="Status da sincronização">
+            <span class="sync-dot"></span>
+            <span id="sync-text">Sincronizado</span>
+          </div>
+        </div>
+
+        <div class="topbar-actions">
+          <button id="btn-install-pwa" class="icon-btn install-pill hidden" type="button" title="Instalar aplicativo no celular">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/>
+            </svg>
+            <span>Instalar</span>
+          </button>
+
+          <button id="btn-theme-toggle" class="icon-btn" type="button" aria-label="Alternar tema claro/escuro" title="Alternar tema">
+            <svg id="icon-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/>
+            </svg>
+            <svg id="icon-sun" class="hidden" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="5"/><path d="M12 1v2m0 18v2M4.22 4.22l1.42 1.42m12.72 12.72l1.42 1.42M1 12h2m18 0h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
+            </svg>
+          </button>
+
+          <button id="btn-user-menu" class="user-pill" type="button" title="Opções da conta">
+            <span id="current-user-avatar" class="avatar-mini">M</span>
+            <span id="current-user-name">May</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- BARRA DE BUSCA -->
+      <div class="search-row">
+        <div class="search-input-wrap">
+          <svg class="search-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/>
+          </svg>
+          <input id="search-input" type="search" placeholder="Buscar notas, itens, categorias..." autocomplete="off" />
+          <button id="btn-clear-search" class="clear-search-btn hidden" type="button" aria-label="Limpar busca">&times;</button>
+        </div>
+      </div>
+
+      <!-- CATEGORIAS / PASTAS -->
+      <nav class="categories-bar" aria-label="Categorias">
+        <div id="categories-list" class="categories-scroll"></div>
+        <button id="btn-manage-categories" class="cat-chip cat-chip-add" type="button" title="Criar ou gerenciar pastas">
+          + Pasta
+        </button>
+      </nav>
+    </header>
+
+    <!-- LISTA DE NOTAS E CHECKLISTS -->
+    <main class="notes-container">
+      <!-- Banner dica iOS PWA -->
+      <div id="ios-install-tip" class="ios-tip hidden">
+        <span>📱 Para salvar como App no iPhone: toque em <strong>Compartilhar</strong> e depois em <strong>Adicionar à Tela de Início</strong>.</span>
+        <button id="btn-close-ios-tip" type="button" aria-label="Fechar dica">&times;</button>
+      </div>
+
+      <!-- Seção Fixadas -->
+      <section id="pinned-section" class="notes-section hidden">
+        <h2 class="section-label">📌 Fixadas</h2>
+        <div id="pinned-grid" class="notes-grid"></div>
+      </section>
+
+      <!-- Seção Outras Notas -->
+      <section id="others-section" class="notes-section">
+        <h2 id="others-label" class="section-label hidden">Outras</h2>
+        <div id="notes-grid" class="notes-grid"></div>
+      </section>
+
+      <!-- Estado Vazio -->
+      <div id="empty-state" class="empty-state hidden">
+        <div class="empty-illustration">📝</div>
+        <h2 id="empty-title">Nenhuma nota por aqui ainda</h2>
+        <p id="empty-subtitle">Crie uma nota livre ou uma lista com checkboxes para começar a planejar juntos.</p>
+      </div>
+    </main>
+
+    <!-- BOTÕES FLUTUANTES DE CRIAÇÃO RÁPIDA -->
+    <div class="fab-bar">
+      <button id="btn-new-checklist" class="fab-btn fab-secondary" type="button">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2">
+          <path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/>
+        </svg>
+        <span>Nova Lista</span>
+      </button>
+      <button id="btn-new-note" class="fab-btn fab-primary" type="button">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4">
+          <path d="M12 5v14M5 12h14"/>
+        </svg>
+        <span>Nova Nota</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- MODAL EDITOR DE NOTA / LISTA -->
+  <div id="editor-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="editor-title-input">
+    <div id="editor-sheet" class="modal-sheet editor-sheet" data-color="default">
+      <!-- Topo do Editor -->
+      <div class="editor-topbar">
+        <button id="btn-close-editor" class="icon-btn" type="button" aria-label="Voltar e salvar">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M15 18l-6-6 6-6"/>
+          </svg>
+          <span class="back-label">Salvar</span>
+        </button>
+
+        <div class="editor-top-actions">
+          <!-- Alternar Tipo Nota / Lista -->
+          <div class="type-segmented" role="group" aria-label="Tipo de item">
+            <button id="btn-type-note" class="seg-btn active" type="button">📝 Nota</button>
+            <button id="btn-type-checklist" class="seg-btn" type="button">☑️ Lista</button>
+          </div>
+
+          <button id="btn-toggle-pin" class="icon-btn" type="button" aria-label="Fixar no topo" title="Fixar no topo">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 17v5M9 3h6l1 7 3 3v2H5v-2l3-3 1-7z"/>
+            </svg>
+          </button>
+
+          <button id="btn-delete-note" class="icon-btn btn-danger-icon hidden" type="button" aria-label="Excluir" title="Excluir nota">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6h14z"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Corpo do Editor -->
+      <div class="editor-body">
+        <!-- Seletor de Categoria -->
+        <div class="editor-meta-row">
+          <label for="editor-category" class="sr-only">Pasta / Categoria</label>
+          <select id="editor-category" class="category-select"></select>
+
+          <!-- Seletor de Cores Suaves -->
+          <div class="color-dots" role="radiogroup" aria-label="Cor do cartão">
+            <button type="button" class="color-dot active" data-color="default" title="Padrão"></button>
+            <button type="button" class="color-dot" data-color="rose" title="Rosé"></button>
+            <button type="button" class="color-dot" data-color="sand" title="Areia"></button>
+            <button type="button" class="color-dot" data-color="sage" title="Sálvia"></button>
+            <button type="button" class="color-dot" data-color="sky" title="Céu"></button>
+            <button type="button" class="color-dot" data-color="lavender" title="Lavanda"></button>
+          </div>
+        </div>
+
+        <input
+          id="editor-title-input"
+          class="editor-title"
+          type="text"
+          placeholder="Título..."
+          maxlength="140"
+        />
+
+        <!-- Modo Checklist -->
+        <div id="checklist-editor-area" class="checklist-area hidden">
+          <div class="checklist-add-row">
+            <input
+              id="new-check-item-input"
+              type="text"
+              placeholder="Adicionar item (aperte Enter)..."
+              maxlength="220"
+            />
+            <button id="btn-add-check-item" class="btn btn-primary btn-sm" type="button">Adicionar</button>
+          </div>
+
+          <div id="checklist-progress-wrap" class="checklist-progress-wrap hidden">
+            <div class="checklist-progress-bar">
+              <div id="checklist-progress-fill" class="checklist-progress-fill"></div>
+            </div>
+            <div class="checklist-progress-meta">
+              <span id="checklist-progress-text">0 de 0</span>
+              <button id="btn-clear-completed" class="link-btn hidden" type="button">Limpar marcados</button>
+            </div>
+          </div>
+
+          <ul id="editor-checklist-items" class="editor-checklist-list"></ul>
+        </div>
+
+        <!-- Área de Texto (sempre disponível na Nota, e como observações opcionais na Lista) -->
+        <div class="note-content-wrap">
+          <textarea
+            id="editor-content-input"
+            class="editor-textarea"
+            placeholder="Escreva sua nota aqui..."
+            rows="8"
+          ></textarea>
+        </div>
+      </div>
+
+      <!-- Rodapé com Identificação May / John -->
+      <footer class="editor-footer">
+        <span id="editor-attribution" class="attribution-text">Nova nota</span>
+        <button id="btn-save-explicit" class="btn btn-primary btn-sm" type="button">Concluir</button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- MODAL GERENCIAR CATEGORIAS / PASTAS -->
+  <div id="categories-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="cat-modal-title">
+    <div class="modal-sheet modal-compact">
+      <div class="modal-header">
+        <h2 id="cat-modal-title">Pastas &amp; Categorias</h2>
+        <button id="btn-close-categories" class="icon-btn" type="button" aria-label="Fechar">&times;</button>
+      </div>
+      <form id="form-add-category" class="cat-add-form">
+        <input id="cat-emoji-input" type="text" class="emoji-input" placeholder="📁" maxlength="4" value="✨" aria-label="Emoji" />
+        <input id="cat-name-input" type="text" placeholder="Nome da pasta (ex: Viagem)" maxlength="28" required />
+        <button class="btn btn-primary btn-sm" type="submit">Criar</button>
+      </form>
+      <ul id="manage-categories-list" class="manage-cat-list"></ul>
+    </div>
+  </div>
+
+  <!-- MODAL CONTA / PERFIL -->
+  <div id="account-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="account-modal-title">
+    <div class="modal-sheet modal-compact">
+      <div class="modal-header">
+        <h2 id="account-modal-title">Perfil &amp; Sincronização</h2>
+        <button id="btn-close-account" class="icon-btn" type="button" aria-label="Fechar">&times;</button>
+      </div>
+
+      <div class="account-summary">
+        <div id="account-avatar" class="persona-avatar-lg">M</div>
+        <div>
+          <div id="account-persona-name" class="account-name">May</div>
+          <div id="account-email" class="account-email">Modo Local</div>
+        </div>
+      </div>
+
+      <div class="account-switch-box">
+        <span class="small-label">Identificar minhas edições como:</span>
+        <div class="segmented-persona">
+          <button type="button" class="btn-switch-persona" data-persona="May">May</button>
+          <button type="button" class="btn-switch-persona" data-persona="John">John</button>
+        </div>
+      </div>
+
+      <div class="account-actions">
+        <button id="btn-logout" class="btn btn-outline-danger btn-full" type="button">Sair da conta</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL AJUDA RÁPIDA FIREBASE -->
+  <div id="setup-help-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="setup-help-title">
+    <div class="modal-sheet modal-compact">
+      <div class="modal-header">
+        <h2 id="setup-help-title">Conectar Firebase (Grátis)</h2>
+        <button id="btn-close-setup-help" class="icon-btn" type="button" aria-label="Fechar">&times;</button>
+      </div>
+      <ol class="setup-steps">
+        <li>Acesse <strong>console.firebase.google.com</strong> e crie um projeto gratuito.</li>
+        <li>Ative <strong>Authentication &rarr; Login com Google</strong>.</li>
+        <li>Ative <strong>Firestore Database</strong> e, na aba <strong>Rules</strong>, cole o modelo de <code>firestore.rules</code> trocando os 2 e-mails <em>apenas lá no painel do Firebase</em>.</li>
+        <li>Em <strong>Project settings</strong>, registre um App Web (<code>&lt;/&gt;</code>) e cole apenas o <code>firebaseConfig</code> em <code>js/firebase-config.js</code> (sem nenhum e-mail no código!).</li>
+        <li>No Firebase Auth &rarr; <em>Domínios autorizados</em>, adicione seu domínio <code>seu-usuario.github.io</code>.</li>
+      </ol>
+      <p class="modal-desc">O passo a passo completo está no arquivo <code>README.md</code> do projeto!</p>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
