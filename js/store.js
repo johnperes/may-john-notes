@@ -47,7 +47,13 @@ export class NotesStore {
 
       this.fb = { ...appMod, ...authMod, ...fsMod };
       const app = appMod.initializeApp(firebaseConfig);
-      this.auth = authMod.getAuth(app);
+      this.auth = authMod.initializeAuth(app, {
+        persistence: [
+          authMod.indexedDBLocalPersistence,
+          authMod.browserLocalPersistence
+        ],
+        popupRedirectResolver: authMod.browserPopupRedirectResolver
+      });
 
       // Cache offline persistente em IndexedDB (sincroniza múltiplas abas e funciona sem internet)
       this.db = fsMod.initializeFirestore(app, {
