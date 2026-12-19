@@ -8,6 +8,7 @@ let categories = [...DEFAULT_CATEGORIES];
 let activeCategory = 'all';
 let searchQuery = '';
 let deferredInstallPrompt = null;
+let notesInitialized = false;
 
 // Estado do Editor
 let draft = null;
@@ -65,6 +66,7 @@ const el = {
   btnTypeNote: document.getElementById('btn-type-note'),
   btnTypeChecklist: document.getElementById('btn-type-checklist'),
   btnTogglePin: document.getElementById('btn-toggle-pin'),
+  btnToggleNotify: document.getElementById('btn-toggle-notify'),
   btnDeleteNote: document.getElementById('btn-delete-note'),
   editorCategory: document.getElementById('editor-category'),
   editorTitleInput: document.getElementById('editor-title-input'),
@@ -109,6 +111,8 @@ function initApp() {
 
   store.onAuthChange = handleAuthChange;
   store.onNotesChange = (notes) => {
+    if (notesInitialized) detectAndNotify(allNotes, notes);
+    notesInitialized = true;
     allNotes = notes;
     renderNotes();
   };
@@ -203,6 +207,7 @@ function handleAuthChange(user, state, errorMessage) {
   }
 
   if (!user) {
+    notesInitialized = false;
     el.appShell.classList.add('hidden');
     el.authScreen.classList.remove('hidden');
     el.fbConfiguredActions.classList.remove('hidden');
@@ -368,12 +373,28 @@ function createNoteCard(note) {
   catSpan.textContent = `${cat.emoji} ${cat.name}`;
   top.appendChild(catSpan);
 
+  const right = document.createElement('div');
+  right.className = 'card-top-right';
+
+  const bell = document.createElement('button');
+  bell.type = 'button';
+  bell.className = `bell-btn${note.notify ? ' active' : ''}`;
+  bell.title = note.notify ? 'Avisos ligados' : 'Avisos desligados';
+  bell.setAttribute('aria-pressed', String(Boolean(note.notify)));
+  bell.innerHTML = BELL_SVG;
+  bell.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setNoteBell(note, !note.notify);
+  });
+
   if (note.pinned) {
     const pin = document.createElement('span');
     pin.className = 'card-pin-badge';
     pin.textContent = '📌';
-    top.appendChild(pin);
+    right.appendChild(pin);
   }
+  right.appendChild(bell);
+  top.appendChild(right);
   card.appendChild(top);
 
   // Título
@@ -484,6 +505,7 @@ function openEditor(existingNote = null, defaultType = 'note') {
         category: initialCat,
         color: 'default',
         pinned: false,
+        notify: false,
         items: [],
         createdBy: store.getPersona() || 'May',
         createdAt: null
@@ -522,6 +544,7 @@ function syncEditorDOMFromDraft() {
   el.editorTitleInput.value = draft.title || '';
   el.editorContentInput.value = draft.content || '';
   el.btnTogglePin.classList.toggle('active', Boolean(draft.pinned));
+  el.btnToggleNotify.classList.toggle('active', Boolean(draft.notify));
   el.btnDeleteNote.classList.toggle('hidden', !draft.id);
 
   document.querySelectorAll('.color-dot').forEach((dot) => {
@@ -794,6 +817,19 @@ function bindEvents() {
     markDraftDirty();
   });
 
+  el.btnToggleNotify.addEventListener('click', async () => {
+    if (!draft) return;
+    draft.notify = !draft.notify;
+    el.btnToggleNotify.classList.toggle('active', draft.notify);
+    if (draft.notify) await ensureNotificationPermission();
+    if (draft.id) {
+      await store.setNotify(draft.id, draft.notify);
+    } else {
+      markDraftDirty();
+    }
+    showToast(draft.notify ? '🔔 Avisos ligados' : '🔕 Avisos desligados');
+  });
+
   el.btnDeleteNote.addEventListener('click', async () => {
     if (!draft?.id) return;
     if (!window.confirm('Tem certeza que deseja excluir esta nota?')) return;
@@ -925,6 +961,86 @@ function showToast(msg) {
   toastTimer = setTimeout(() => {
     el.toast.classList.add('hidden');
   }, 2400);
+}
+
+// ---------------------- NOTIFICAÇÕES (SININHO) ----------------------
+const BELL_SVG =
+  '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 01-3.46 0"/></svg>';
+
+async function ensureNotificationPermission() {
+  if (!('Notification' in window)) {
+    showToast('Este navegador não suporta notificações');
+    return false;
+  }
+  if (Notification.permission === 'granted') return true;
+  if (Notification.permission === 'denied') {
+    showToast('Notificações bloqueadas: libere nas configurações do site');
+    return false;
+  }
+  const result = await Notification.requestPermission();
+  return result === 'granted';
+}
+
+async function setNoteBell(note, value) {
+  if (value) await ensureNotificationPermission();
+  await store.setNotify(note.id, value);
+  showToast(value ? '🔔 Avisos ligados' : '🔕 Avisos desligados');
+}
+
+function detectAndNotify(oldNotes, newNotes) {
+  const me = store.getPersona();
+  const oldMap = new Map(oldNotes.map((n) => [n.id, n]));
+  newNotes.forEach((n) => {
+    if (!n.notify || !n.updatedBy || n.updatedBy === me) return;
+    const old = oldMap.get(n.id);
+    if (old && (n.updatedAt || 0) <= (old.updatedAt || 0)) return;
+    pushNotification(n.id, describeChange(old, n));
+  });
+}
+
+function describeChange(old, n) {
+  const who = n.updatedBy;
+  const title = n.title || 'Sem título';
+  const isList = n.type === 'checklist';
+
+  if (!old) {
+    return isList
+      ? `${who} criou a lista "${title}" (${(n.items || []).length} itens)`
+      : `${who} criou a nota "${title}"`;
+  }
+
+  if (isList) {
+    const oldIds = new Set((old.items || []).map((i) => i.id));
+    const added = (n.items || []).filter((i) => !oldIds.has(i.id));
+    if (added.length) {
+      const names = added.map((i) => i.text).join(', ');
+      return `${who} adicionou "${names}" em "${title}"`;
+    }
+    const oldDone = new Map((old.items || []).map((i) => [i.id, i.done]));
+    const checked = (n.items || []).filter((i) => i.done && oldDone.get(i.id) === false);
+    if (checked.length) {
+      return `${who} marcou "${checked.map((i) => i.text).join(', ')}" em "${title}"`;
+    }
+  }
+  return `${who} editou "${title}"`;
+}
+
+function pushNotification(noteId, body) {
+  if (document.visibilityState === 'visible') {
+    showToast(`🔔 ${body}`);
+    return;
+  }
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  if (!('serviceWorker' in navigator)) return;
+  navigator.serviceWorker.ready.then((reg) => {
+    reg.showNotification('May & John', {
+      body,
+      icon: './icons/icon-192.png',
+      badge: './icons/icon-192.png',
+      tag: noteId,
+      renotify: true
+    });
+  });
 }
 
 initApp();

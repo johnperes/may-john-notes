@@ -665,6 +665,32 @@ button {
   border-radius: var(--radius-pill);
 }
 
+.card-top-right {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.bell-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-muted);
+  opacity: 0.7;
+  padding: 0;
+}
+
+.bell-btn.active {
+  background: var(--accent-amber);
+  color: #ffffff;
+  opacity: 1;
+}
+
 .card-pin-badge {
   font-size: 0.85rem;
 }

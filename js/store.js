@@ -307,6 +307,7 @@ export class NotesStore {
       category: noteData.category || 'ideias',
       color: noteData.color || 'default',
       pinned: Boolean(noteData.pinned),
+      notify: Boolean(noteData.notify),
       items: Array.isArray(noteData.items) ? noteData.items : [],
       createdBy: noteData.createdBy || persona,
       createdAt: noteData.createdAt || now,
@@ -328,6 +329,23 @@ export class NotesStore {
     const { doc, setDoc } = this.fb;
     await setDoc(doc(this.db, 'notes', id), payload, { merge: true });
     return { id, ...payload };
+  }
+
+  // Liga/desliga o sininho sem alterar updatedAt/updatedBy (não dispara aviso de edição)
+  async setNotify(noteId, value) {
+    if (!noteId) return;
+    if (this.mode === 'local') {
+      const notes = JSON.parse(localStorage.getItem(LOCAL_NOTES_KEY) || '[]');
+      const idx = notes.findIndex((n) => n.id === noteId);
+      if (idx >= 0) {
+        notes[idx].notify = Boolean(value);
+        localStorage.setItem(LOCAL_NOTES_KEY, JSON.stringify(notes));
+        this._emitLocalData();
+      }
+      return;
+    }
+    const { doc, updateDoc } = this.fb;
+    await updateDoc(doc(this.db, 'notes', noteId), { notify: Boolean(value) });
   }
 
   async toggleChecklistItem(note, itemId, checked) {
