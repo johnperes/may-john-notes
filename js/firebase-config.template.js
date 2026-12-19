@@ -12,6 +12,9 @@ export const firebaseConfig = {
   appId: "${FIREBASE_APP_ID}"
 };
 
+// Chave pública VAPID para push (vem do secret FIREBASE_VAPID_KEY; vazio desativa o push)
+export const vapidKey = "${FIREBASE_VAPID_KEY}";
+
 export function isFirebaseConfigured() {
   return Boolean(
     firebaseConfig.apiKey &&

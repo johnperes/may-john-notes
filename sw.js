@@ -1,4 +1,4 @@
-const CACHE_NAME = 'may-john-notes-v5';
+const CACHE_NAME = 'may-john-notes-v10';
 const APP_SHELL = [
   './',
   './index.html',
@@ -6,6 +6,9 @@ const APP_SHELL = [
   './js/app.js',
   './js/firebase-config.js',
   './js/store.js',
+  './js/richtext.js',
+  './js/changes.js',
+  './js/push.js',
   './manifest.webmanifest',
   './icons/icon.svg',
   './icons/icon-192.png',
@@ -34,14 +37,39 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
+self.addEventListener('push', (event) => {
+  let payload = {};
+  try {
+    payload = event.data ? event.data.json() : {};
+  } catch (err) {
+    payload = {};
+  }
+  const d = payload.data || payload.notification || payload;
+  const title = d.title || 'May & John';
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body: d.body || '',
+      icon: './icons/icon-192.png',
+      badge: './icons/icon-192.png',
+      tag: d.noteId || 'mj',
+      renotify: true,
+      data: { noteId: d.noteId || '' }
+    })
+  );
+});
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
+  const noteId = (event.notification.data && event.notification.data.noteId) || '';
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
       for (const client of list) {
-        if ('focus' in client) return client.focus();
+        if ('focus' in client) {
+          client.postMessage({ type: 'open-note', noteId });
+          return client.focus();
+        }
       }
-      return self.clients.openWindow('./');
+      return self.clients.openWindow(noteId ? `./?note=${encodeURIComponent(noteId)}` : './');
     })
   );
 });
@@ -57,6 +85,8 @@ self.addEventListener('fetch', (event) => {
     url.hostname.includes('firestore.googleapis.com') ||
     url.hostname.includes('identitytoolkit.googleapis.com') ||
     url.hostname.includes('securetoken.googleapis.com') ||
+    url.hostname.includes('fcm.googleapis.com') ||
+    url.hostname.includes('fcmregistrations.googleapis.com') ||
     url.hostname.includes('apis.google.com') ||
     url.hostname.includes('accounts.google.com')
   ) {

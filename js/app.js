@@ -1,4 +1,6 @@
 import { NotesStore, DEFAULT_CATEGORIES } from './store.js';
+import { enablePush, disablePush } from './push.js';
+import { sanitizeHtml, plainTextToHtml, htmlToPlainText, buildShareText } from './richtext.js';
 
 const store = new NotesStore();
 
@@ -9,6 +11,10 @@ let activeCategory = 'all';
 let searchQuery = '';
 let deferredInstallPrompt = null;
 let notesInitialized = false;
+let summaryDone = false;
+let pendingOpenNoteId = new URLSearchParams(location.search).get('note');
+const notifiedChangeIds = new Set();
+const LAST_SEEN_KEY = 'mj_last_seen_v1';
 
 // Estado do Editor
 let draft = null;
@@ -70,7 +76,11 @@ const el = {
   btnDeleteNote: document.getElementById('btn-delete-note'),
   editorCategory: document.getElementById('editor-category'),
   editorTitleInput: document.getElementById('editor-title-input'),
-  editorContentInput: document.getElementById('editor-content-input'),
+  richEditor: document.getElementById('rich-editor'),
+  formatBar: document.getElementById('format-bar'),
+  formatTools: document.getElementById('format-tools'),
+  btnShareNote: document.getElementById('btn-share-note'),
+  btnCopyNote: document.getElementById('btn-copy-note'),
   checklistEditorArea: document.getElementById('checklist-editor-area'),
   newCheckItemInput: document.getElementById('new-check-item-input'),
   btnAddCheckItem: document.getElementById('btn-add-check-item'),
@@ -110,11 +120,21 @@ function initApp() {
   bindEvents();
 
   store.onAuthChange = handleAuthChange;
-  store.onNotesChange = (notes) => {
-    if (notesInitialized) detectAndNotify(allNotes, notes);
+  store.onNotesChange = (notes, meta = {}) => {
+    if (!summaryDone && !meta.fromCache) {
+      // Primeiro dado confirmado pelo servidor: um único resumo do que mudou enquanto estava fora
+      summaryDone = true;
+      showAwaySummary(notes);
+    } else if (notesInitialized && summaryDone) {
+      detectAndNotify(allNotes, notes);
+    }
     notesInitialized = true;
     allNotes = notes;
     renderNotes();
+    tryOpenPendingNote();
+  };
+  store.onPersonaChange = () => {
+    if ('Notification' in window && Notification.permission === 'granted') startPush();
   };
   store.onCategoriesChange = (cats) => {
     categories = cats;
@@ -142,6 +162,16 @@ function registerServiceWorker() {
         console.warn('Service Worker não registrado:', err);
       });
     });
+    navigator.serviceWorker.addEventListener('message', (e) => {
+      if (e.data && e.data.type === 'open-note' && e.data.noteId) {
+        pendingOpenNoteId = e.data.noteId;
+        tryOpenPendingNote();
+      }
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') markSeen();
+    });
+    window.addEventListener('pagehide', markSeen);
   }
 }
 
@@ -208,6 +238,7 @@ function handleAuthChange(user, state, errorMessage) {
 
   if (!user) {
     notesInitialized = false;
+    summaryDone = false;
     el.appShell.classList.add('hidden');
     el.authScreen.classList.remove('hidden');
     el.fbConfiguredActions.classList.remove('hidden');
@@ -224,6 +255,7 @@ function handleAuthChange(user, state, errorMessage) {
     el.profileModal.classList.remove('hidden');
   } else {
     updatePersonaUI(persona);
+    if ('Notification' in window && Notification.permission === 'granted') startPush();
   }
 }
 
@@ -526,14 +558,156 @@ function openEditor(existingNote = null, defaultType = 'note') {
   el.editorModal.classList.remove('hidden');
 
   setTimeout(() => {
-    if (!existingNote) {
-      if (defaultType === 'checklist') {
-        el.editorTitleInput.focus();
-      } else {
-        el.editorTitleInput.focus();
-      }
-    }
+    if (!existingNote) focusEditorStart();
   }, 60);
+}
+
+function isNoteMode() {
+  return Boolean(draft) && draft.type !== 'checklist';
+}
+
+function focusEditorStart() {
+  if (!draft) return;
+  if (!isNoteMode()) {
+    el.editorTitleInput.focus();
+    return;
+  }
+  const titleEl = el.richEditor.firstElementChild;
+  el.richEditor.focus();
+  if (titleEl) {
+    const range = document.createRange();
+    range.selectNodeContents(titleEl);
+    range.collapse(false);
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+  }
+}
+
+// Monta o conteúdo do editor rico a partir do rascunho
+function loadEditorContent() {
+  const bodyHtml = draft.contentHtml
+    ? sanitizeHtml(draft.contentHtml)
+    : plainTextToHtml(draft.content || '');
+
+  if (isNoteMode()) {
+    el.richEditor.innerHTML = `<div class="rt-title"></div>${bodyHtml}`;
+    el.richEditor.firstElementChild.textContent = draft.title || '';
+  } else {
+    el.richEditor.innerHTML = bodyHtml;
+  }
+  updateRichPlaceholders();
+}
+
+// Em Nota: 1ª linha = título. Em Lista: título no input e editor = observações.
+function captureEditorToDraft() {
+  if (!draft) return;
+  const clone = el.richEditor.cloneNode(true);
+
+  if (isNoteMode()) {
+    const first = clone.firstElementChild;
+    if (first && first.classList.contains('rt-title')) {
+      draft.title = first.textContent.replace(/\s+/g, ' ').trim();
+      first.remove();
+    } else {
+      draft.title = '';
+    }
+  } else {
+    draft.title = el.editorTitleInput.value;
+  }
+
+  const html = sanitizeHtml(clone.innerHTML);
+  if (!isNoteMode()) {
+    // Listas: observações em texto puro, sem formatação
+    draft.contentHtml = '';
+    draft.content = htmlToPlainText(html);
+    return;
+  }
+  draft.contentHtml = htmlToPlainText(html) ? html : '';
+  draft.content = htmlToPlainText(html);
+}
+
+function ensureTitleBlock() {
+  if (!isNoteMode()) return;
+  const first = el.richEditor.firstChild;
+  if (!first || first.nodeType !== 1 || !first.classList.contains('rt-title')) {
+    const t = document.createElement('div');
+    t.className = 'rt-title';
+    el.richEditor.insertBefore(t, el.richEditor.firstChild);
+  }
+}
+
+function updateRichPlaceholders() {
+  if (!draft) return;
+  const noteMode = isNoteMode();
+  el.richEditor.classList.toggle('has-title', noteMode);
+  if (noteMode) {
+    const t = el.richEditor.firstElementChild;
+    if (t && t.classList.contains('rt-title')) {
+      t.classList.toggle('is-empty', !t.textContent.trim());
+    }
+  } else {
+    el.richEditor.classList.toggle('is-empty', !el.richEditor.textContent.trim());
+  }
+}
+
+function updateFormatBar() {
+  if (!draft) return;
+  const sel = window.getSelection();
+  if (!sel.rangeCount || !el.richEditor.contains(sel.anchorNode)) return;
+  el.formatBar.querySelectorAll('[data-cmd]').forEach((btn) => {
+    let on = false;
+    try {
+      on = document.queryCommandState(btn.dataset.cmd);
+    } catch (err) {
+      on = false;
+    }
+    btn.classList.toggle('active', on);
+  });
+}
+
+function onRichInput() {
+  if (!draft) return;
+  ensureTitleBlock();
+  updateRichPlaceholders();
+  captureEditorToDraft();
+  markDraftDirty();
+}
+
+function getShareText() {
+  captureEditorToDraft();
+  return buildShareText(draft);
+}
+
+async function shareCurrentNote() {
+  const text = getShareText();
+  if (!text) {
+    showToast('Nada para compartilhar ainda');
+    return;
+  }
+  if (navigator.share) {
+    try {
+      await navigator.share({ text });
+    } catch (err) {
+      if (err?.name !== 'AbortError') showToast('Não foi possível compartilhar');
+    }
+    return;
+  }
+  window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+}
+
+async function copyCurrentNote() {
+  const text = getShareText();
+  if (!text) {
+    showToast('Nada para copiar ainda');
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(text);
+    showToast('Copiado!');
+  } catch (err) {
+    showToast('Não foi possível copiar');
+  }
 }
 
 function syncEditorDOMFromDraft() {
@@ -542,7 +716,7 @@ function syncEditorDOMFromDraft() {
   el.editorSheet.dataset.color = draft.color || 'default';
   el.editorCategory.value = draft.category;
   el.editorTitleInput.value = draft.title || '';
-  el.editorContentInput.value = draft.content || '';
+  loadEditorContent();
   el.btnTogglePin.classList.toggle('active', Boolean(draft.pinned));
   el.btnToggleNotify.classList.toggle('active', Boolean(draft.notify));
   el.btnDeleteNote.classList.toggle('hidden', !draft.id);
@@ -555,10 +729,9 @@ function syncEditorDOMFromDraft() {
   el.btnTypeNote.classList.toggle('active', !isChecklist);
   el.btnTypeChecklist.classList.toggle('active', isChecklist);
   el.checklistEditorArea.classList.toggle('hidden', !isChecklist);
-  el.editorContentInput.placeholder = isChecklist
-    ? 'Observações extras (links, medidas, detalhes opcionais)...'
-    : 'Escreva sua nota aqui...';
-  el.editorContentInput.rows = isChecklist ? 3 : 9;
+  el.editorTitleInput.classList.toggle('hidden', !isChecklist);
+  el.formatTools.classList.toggle('hidden', isChecklist);
+  el.richEditor.dataset.placeholder = 'Observações extras (links, medidas, detalhes opcionais)...';
 
   renderEditorChecklist();
   updateEditorAttribution();
@@ -732,6 +905,19 @@ function bindEvents() {
     store.startLocalDemoMode();
   });
 
+  // Modo Local sem login: só em localhost / rede local (nunca no GitHub Pages)
+  const host = location.hostname;
+  const isDevHost =
+    host === 'localhost' ||
+    host === '127.0.0.1' ||
+    /^192\.168\./.test(host) ||
+    /^10\./.test(host);
+  const devBtn = document.getElementById('btn-demo-mode-dev');
+  if (isDevHost && devBtn) {
+    devBtn.classList.remove('hidden');
+    devBtn.addEventListener('click', () => store.startLocalDemoMode());
+  }
+
   el.btnOpenSetupHelp.addEventListener('click', () => {
     el.setupHelpModal.classList.remove('hidden');
   });
@@ -797,6 +983,7 @@ function bindEvents() {
 
   el.btnTypeNote.addEventListener('click', () => {
     if (!draft) return;
+    captureEditorToDraft();
     draft.type = 'note';
     markDraftDirty();
     syncEditorDOMFromDraft();
@@ -804,6 +991,7 @@ function bindEvents() {
 
   el.btnTypeChecklist.addEventListener('click', () => {
     if (!draft) return;
+    captureEditorToDraft();
     draft.type = 'checklist';
     markDraftDirty();
     syncEditorDOMFromDraft();
@@ -821,7 +1009,7 @@ function bindEvents() {
     if (!draft) return;
     draft.notify = !draft.notify;
     el.btnToggleNotify.classList.toggle('active', draft.notify);
-    if (draft.notify) await ensureNotificationPermission();
+    if (draft.notify && (await ensureNotificationPermission())) startPush();
     if (draft.id) {
       await store.setNotify(draft.id, draft.notify);
     } else {
@@ -866,11 +1054,61 @@ function bindEvents() {
     markDraftDirty();
   });
 
-  el.editorContentInput.addEventListener('input', () => {
-    if (!draft) return;
-    draft.content = el.editorContentInput.value;
-    markDraftDirty();
+  // Editor rico: formatação, colar, Enter no título
+  el.richEditor.addEventListener('input', onRichInput);
+
+  el.richEditor.addEventListener('beforeinput', (e) => {
+    if (!isNoteMode() && e.inputType && e.inputType.startsWith('format')) {
+      e.preventDefault();
+      return;
+    }
+    if (e.inputType !== 'insertParagraph' || !isNoteMode()) return;
+    const first = el.richEditor.firstElementChild;
+    const sel = window.getSelection();
+    if (first && sel.rangeCount && first.contains(sel.anchorNode)) {
+      e.preventDefault();
+      let next = first.nextElementSibling;
+      if (!next) {
+        next = document.createElement('div');
+        next.innerHTML = '<br>';
+        el.richEditor.appendChild(next);
+      }
+      const range = document.createRange();
+      range.setStart(next, 0);
+      range.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(range);
+    }
   });
+
+  el.richEditor.addEventListener('paste', (e) => {
+    e.preventDefault();
+    const sel = window.getSelection();
+    const first = el.richEditor.firstElementChild;
+    const inTitle = isNoteMode() && first && sel.rangeCount && first.contains(sel.anchorNode);
+    const html = e.clipboardData.getData('text/html');
+    const text = e.clipboardData.getData('text/plain');
+    if (html && !inTitle && isNoteMode()) {
+      document.execCommand('insertHTML', false, sanitizeHtml(html));
+    } else {
+      document.execCommand('insertText', false, inTitle ? text.replace(/\s*\n\s*/g, ' ') : text);
+    }
+  });
+
+  el.formatBar.querySelectorAll('[data-cmd]').forEach((btn) => {
+    // evita perder a seleção/foco do editor ao tocar no botão
+    btn.addEventListener('mousedown', (e) => e.preventDefault());
+    btn.addEventListener('click', () => {
+      if (document.activeElement !== el.richEditor) el.richEditor.focus();
+      document.execCommand(btn.dataset.cmd, false, null);
+      onRichInput();
+      updateFormatBar();
+    });
+  });
+  document.addEventListener('selectionchange', updateFormatBar);
+
+  el.btnShareNote.addEventListener('click', shareCurrentNote);
+  el.btnCopyNote.addEventListener('click', copyCurrentNote);
 
   el.btnAddCheckItem.addEventListener('click', addChecklistItemFromInput);
   el.newCheckItemInput.addEventListener('keydown', (e) => {
@@ -932,6 +1170,7 @@ function bindEvents() {
 
   el.btnLogout.addEventListener('click', async () => {
     el.accountModal.classList.add('hidden');
+    await disablePush(store);
     await store.signOut();
   });
 }
@@ -954,13 +1193,13 @@ function formatRelativeTime(timestamp) {
 }
 
 let toastTimer = null;
-function showToast(msg) {
+function showToast(msg, ms = 2400) {
   el.toast.textContent = msg;
   el.toast.classList.remove('hidden');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => {
     el.toast.classList.add('hidden');
-  }, 2400);
+  }, ms);
 }
 
 // ---------------------- NOTIFICAÇÕES (SININHO) ----------------------
@@ -982,19 +1221,61 @@ async function ensureNotificationPermission() {
 }
 
 async function setNoteBell(note, value) {
-  if (value) await ensureNotificationPermission();
+  if (value && (await ensureNotificationPermission())) startPush();
   await store.setNotify(note.id, value);
   showToast(value ? '🔔 Avisos ligados' : '🔕 Avisos desligados');
+}
+
+async function startPush() {
+  const res = await enablePush(store);
+  if (!res.ok && res.reason !== 'sem-login') {
+    console.info('Push não ativado:', res.reason);
+  }
+}
+
+function markSeen() {
+  localStorage.setItem(LAST_SEEN_KEY, String(Date.now()));
+}
+
+function showAwaySummary(notes) {
+  const me = store.getPersona();
+  const lastSeen = Number(localStorage.getItem(LAST_SEEN_KEY) || 0);
+  if (me && lastSeen) {
+    const changed = notes.filter(
+      (n) => n.notify && n.lastChange && n.lastChange.by && n.lastChange.by !== me && n.lastChange.at > lastSeen
+    );
+    if (changed.length === 1) {
+      showToast(`🔔 ${changed[0].lastChange.text}`, 5000);
+    } else if (changed.length > 1) {
+      showToast(`🔔 ${changed.length} atualizações enquanto você esteve fora`, 5000);
+    }
+  }
+  markSeen();
+}
+
+function tryOpenPendingNote() {
+  if (!pendingOpenNoteId) return;
+  const note = allNotes.find((n) => n.id === pendingOpenNoteId);
+  if (!note) return;
+  pendingOpenNoteId = null;
+  history.replaceState(null, '', location.pathname);
+  if (el.editorModal.classList.contains('hidden')) openEditor(note);
 }
 
 function detectAndNotify(oldNotes, newNotes) {
   const me = store.getPersona();
   const oldMap = new Map(oldNotes.map((n) => [n.id, n]));
   newNotes.forEach((n) => {
-    if (!n.notify || !n.updatedBy || n.updatedBy === me) return;
+    const lc = n.lastChange;
+    const by = (lc && lc.by) || n.updatedBy;
+    if (!n.notify || !by || by === me) return;
     const old = oldMap.get(n.id);
     if (old && (n.updatedAt || 0) <= (old.updatedAt || 0)) return;
-    pushNotification(n.id, describeChange(old, n));
+    if (lc && lc.id) {
+      if (notifiedChangeIds.has(lc.id)) return;
+      notifiedChangeIds.add(lc.id);
+    }
+    pushNotification(n.id, (lc && lc.text) || describeChange(old, n));
   });
 }
 

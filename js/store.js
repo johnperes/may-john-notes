@@ -1,4 +1,5 @@
 import { firebaseConfig, isFirebaseConfigured } from './firebase-config.js';
+import { computeLastChange } from './changes.js';
 
 export const DEFAULT_CATEGORIES = [
   { id: 'casamento', name: 'Casamento', emoji: '💍', isDefault: true },
@@ -22,7 +23,10 @@ export class NotesStore {
     this.user = null;
     this.unsubNotes = null;
     this.unsubCats = null;
+    this.app = null;
+    this.baseline = new Map();
 
+    this.onPersonaChange = null;
     this.onAuthChange = null;
     this.onNotesChange = null;
     this.onCategoriesChange = null;
@@ -47,6 +51,7 @@ export class NotesStore {
 
       this.fb = { ...appMod, ...authMod, ...fsMod };
       const app = appMod.initializeApp(firebaseConfig);
+      this.app = app;
       this.auth = authMod.initializeAuth(app, {
         persistence: [
           authMod.indexedDBLocalPersistence,
@@ -129,6 +134,7 @@ export class NotesStore {
   setPersona(persona) {
     if (persona !== 'May' && persona !== 'John') return;
     localStorage.setItem(PERSONA_STORAGE_KEY, persona);
+    if (this.onPersonaChange) this.onPersonaChange(persona);
 
     // Salva a escolha vinculada ao UID no Firestore para lembrar em outros aparelhos
     if (this.mode === 'firebase' && this.db && this.fb && this.user?.uid) {
@@ -227,7 +233,8 @@ export class NotesStore {
       { includeMetadataChanges: true },
       (snapshot) => {
         const notes = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
-        if (this.onNotesChange) this.onNotesChange(notes);
+        notes.forEach((n) => this.baseline.set(n.id, n));
+        if (this.onNotesChange) this.onNotesChange(notes, { fromCache: snapshot.metadata.fromCache });
 
         if (!navigator.onLine) {
           if (this.onSyncStatus) this.onSyncStatus('offline', 'Offline (salvo no celular)');
@@ -291,7 +298,8 @@ export class NotesStore {
     const notes = JSON.parse(localStorage.getItem(LOCAL_NOTES_KEY) || '[]');
     notes.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
     const customCats = JSON.parse(localStorage.getItem(LOCAL_CATS_KEY) || '[]');
-    if (this.onNotesChange) this.onNotesChange(notes);
+    notes.forEach((n) => this.baseline.set(n.id, n));
+    if (this.onNotesChange) this.onNotesChange(notes, { fromCache: false, local: true });
     if (this.onCategoriesChange) this.onCategoriesChange([...DEFAULT_CATEGORIES, ...customCats]);
   }
 
@@ -304,6 +312,7 @@ export class NotesStore {
       type: noteData.type || 'note',
       title: (noteData.title || '').trim(),
       content: noteData.content || '',
+      contentHtml: noteData.contentHtml || '',
       category: noteData.category || 'ideias',
       color: noteData.color || 'default',
       pinned: Boolean(noteData.pinned),
@@ -314,6 +323,8 @@ export class NotesStore {
       updatedBy: persona,
       updatedAt: now
     };
+
+    payload.lastChange = computeLastChange(this.baseline.get(id), payload, persona, now);
 
     if (this.mode === 'local') {
       const notes = JSON.parse(localStorage.getItem(LOCAL_NOTES_KEY) || '[]');
@@ -328,6 +339,7 @@ export class NotesStore {
 
     const { doc, setDoc } = this.fb;
     await setDoc(doc(this.db, 'notes', id), payload, { merge: true });
+    this.baseline.set(id, { id, ...payload });
     return { id, ...payload };
   }
 

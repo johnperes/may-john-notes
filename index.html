@@ -49,6 +49,9 @@
           <span>Entrar com Google</span>
         </button>
         <p class="auth-hint">Acesso restrito apenas aos e-mails da May e do John.</p>
+        <button id="btn-demo-mode-dev" class="btn btn-ghost btn-full hidden" type="button" style="margin-top:12px">
+          🧪 Entrar no Modo Local (só desenvolvimento)
+        </button>
       </div>
 
       <!-- Aviso amigável caso ainda não tenha colado o firebaseConfig -->
@@ -206,7 +209,7 @@
             <button id="btn-type-checklist" class="seg-btn" type="button">☑️ Lista</button>
           </div>
 
-          <button id="btn-toggle-notify" class="icon-btn" type="button" aria-label="Avisar mudan\u00e7as" title="Avisar mudan\u00e7as (sininho)">
+          <button id="btn-toggle-notify" class="icon-btn" type="button" aria-label="Avisar mudanças" title="Avisar mudanças (sininho)">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 01-3.46 0"/>
             </svg>
@@ -244,11 +247,26 @@
           </div>
         </div>
 
+        <!-- Barra de formatação + compartilhar -->
+        <div class="format-bar" id="format-bar">
+          <div class="format-group" id="format-tools">
+            <button type="button" class="fmt-btn" data-cmd="bold" title="Negrito" aria-label="Negrito"><strong>B</strong></button>
+            <button type="button" class="fmt-btn" data-cmd="italic" title="Itálico" aria-label="Itálico"><em>I</em></button>
+            <button type="button" class="fmt-btn" data-cmd="strikeThrough" title="Tachado" aria-label="Tachado"><s>S</s></button>
+            <button type="button" class="fmt-btn" data-cmd="insertUnorderedList" title="Lista com marcadores" aria-label="Lista com marcadores">•&#8201;≡</button>
+            <button type="button" class="fmt-btn" data-cmd="insertOrderedList" title="Lista numerada" aria-label="Lista numerada">1.</button>
+          </div>
+          <div class="format-group format-actions">
+            <button id="btn-copy-note" class="fmt-btn fmt-action" type="button" title="Copiar texto" aria-label="Copiar texto">Copiar</button>
+            <button id="btn-share-note" class="fmt-btn fmt-action fmt-share" type="button" title="Compartilhar (WhatsApp)" aria-label="Compartilhar">Compartilhar</button>
+          </div>
+        </div>
+
         <input
           id="editor-title-input"
-          class="editor-title"
+          class="editor-title hidden"
           type="text"
-          placeholder="Título..."
+          placeholder="Título da lista..."
           maxlength="140"
         />
 
@@ -278,13 +296,16 @@
         </div>
 
         <!-- Área de Texto (sempre disponível na Nota, e como observações opcionais na Lista) -->
+        <!-- Editor rico: em Nota a 1ª linha é o título; em Lista são as observações -->
         <div class="note-content-wrap">
-          <textarea
-            id="editor-content-input"
-            class="editor-textarea"
-            placeholder="Escreva sua nota aqui..."
-            rows="8"
-          ></textarea>
+          <div
+            id="rich-editor"
+            class="rich-editor"
+            contenteditable="true"
+            role="textbox"
+            aria-multiline="true"
+            data-placeholder="Observações extras (opcional)..."
+          ></div>
         </div>
       </div>
 
