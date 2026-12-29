@@ -158,7 +158,7 @@ private fun MayJohnWidgetContent(context: Context, note: Note?) {
                         style = TextStyle(color = terracotta, fontSize = 11.sp, fontWeight = FontWeight.Medium)
                     )
                     Spacer(GlanceModifier.height(4.dp))
-                    note.items.take(4).forEach { item ->
+                    note.sortedItems.take(4).forEach { item ->
                         Text(
                             text = "${if (item.done) "☑" else "☐"} ${item.text}",
                             style = TextStyle(

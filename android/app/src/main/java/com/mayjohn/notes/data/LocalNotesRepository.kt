@@ -71,6 +71,12 @@ class LocalNotesRepository(
         return saved
     }
 
+    override suspend fun setNotify(noteId: String, enabled: Boolean) {
+        val updated = _notes.value.map { if (it.id == noteId) it.copy(notify = enabled) else it }
+        _notes.value = updated
+        persistNotes(updated)
+    }
+
     override suspend fun toggleChecklistItem(note: Note, itemId: String, checked: Boolean, persona: String) {
         val updatedItems = note.items.map { item ->
             if (item.id == itemId) {
@@ -178,6 +184,7 @@ class LocalNotesRepository(
                 obj.put("category", n.category)
                 obj.put("color", n.color)
                 obj.put("pinned", n.pinned)
+                obj.put("notify", n.notify)
                 obj.put("createdBy", n.createdBy)
                 obj.put("createdAt", n.createdAt)
                 obj.put("updatedBy", n.updatedBy)
@@ -227,6 +234,7 @@ class LocalNotesRepository(
                             category = obj.optString("category", "ideias"),
                             color = Note.normalizeColor(obj.optString("color", "default")),
                             pinned = obj.optBoolean("pinned", false),
+                            notify = obj.optBoolean("notify", false),
                             items = items,
                             createdBy = obj.optString("createdBy", "May"),
                             createdAt = obj.optLong("createdAt", 0L),

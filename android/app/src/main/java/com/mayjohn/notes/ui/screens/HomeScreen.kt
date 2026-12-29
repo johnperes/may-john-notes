@@ -29,7 +29,11 @@ import androidx.compose.material.icons.rounded.CheckBox
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
@@ -56,6 +60,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -93,6 +98,7 @@ fun HomeScreen(
     onNewNote: () -> Unit,
     onNewChecklist: () -> Unit,
     onToggleCheckItem: (Note, String, Boolean) -> Unit,
+    onToggleNotify: (String, Boolean) -> Unit,
     onAddCategory: (String, String) -> Unit,
     onDeleteCategory: (String) -> Unit,
     onChangePersona: (String) -> Unit,
@@ -117,7 +123,8 @@ fun HomeScreen(
     }
 
     val pinned = remember(filtered) { filtered.filter { it.pinned } }
-    val others = remember(filtered) { filtered.filter { !it.pinned } }
+    val activeOthers = remember(filtered) { filtered.filter { !it.pinned && !it.isFullyCompleted } }
+    val completedLists = remember(filtered) { filtered.filter { !it.pinned && it.isFullyCompleted } }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -251,7 +258,6 @@ fun HomeScreen(
         },
         floatingActionButton = {
             Row(
-                modifier = Modifier.navigationBarsPadding(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -327,12 +333,13 @@ fun HomeScreen(
                             note = note,
                             category = categories.find { it.id == note.category },
                             onClick = { onOpenNote(note) },
-                            onToggleItem = { itemId, checked -> onToggleCheckItem(note, itemId, checked) }
+                            onToggleItem = { itemId, checked -> onToggleCheckItem(note, itemId, checked) },
+                            onToggleNotify = { enabled -> onToggleNotify(note.id, enabled) }
                         )
                     }
                 }
 
-                if (others.isNotEmpty()) {
+                if (activeOthers.isNotEmpty()) {
                     if (pinned.isNotEmpty()) {
                         item(key = "header_others") {
                             Text(
@@ -343,12 +350,33 @@ fun HomeScreen(
                             )
                         }
                     }
-                    items(others, key = { it.id }) { note ->
+                    items(activeOthers, key = { it.id }) { note ->
                         NoteCard(
                             note = note,
                             category = categories.find { it.id == note.category },
                             onClick = { onOpenNote(note) },
-                            onToggleItem = { itemId, checked -> onToggleCheckItem(note, itemId, checked) }
+                            onToggleItem = { itemId, checked -> onToggleCheckItem(note, itemId, checked) },
+                            onToggleNotify = { enabled -> onToggleNotify(note.id, enabled) }
+                        )
+                    }
+                }
+
+                if (completedLists.isNotEmpty()) {
+                    item(key = "header_completed") {
+                        Text(
+                            text = "✓ CONCLUÍDAS (${completedLists.size})",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = extra.textMuted,
+                            modifier = Modifier.padding(start = 4.dp, top = 10.dp, bottom = 2.dp)
+                        )
+                    }
+                    items(completedLists, key = { it.id }) { note ->
+                        NoteCard(
+                            note = note,
+                            category = categories.find { it.id == note.category },
+                            onClick = { onOpenNote(note) },
+                            onToggleItem = { itemId, checked -> onToggleCheckItem(note, itemId, checked) },
+                            onToggleNotify = { enabled -> onToggleNotify(note.id, enabled) }
                         )
                     }
                 }
@@ -475,24 +503,32 @@ private fun NoteCard(
     note: Note,
     category: Category?,
     onClick: () -> Unit,
-    onToggleItem: (String, Boolean) -> Unit
+    onToggleItem: (String, Boolean) -> Unit,
+    onToggleNotify: (Boolean) -> Unit
 ) {
     val extra = LocalMayJohnColors.current
+    val isDoneList = note.isFullyCompleted
+    var expandedWhenDone by remember(note.id, isDoneList) { mutableStateOf(false) }
+
     val palette = extra.cardFor(note.color)
+    val cardBg = if (isDoneList) extra.surfaceSubtle else palette.background
+    val cardBorder = if (isDoneList) MaterialTheme.colorScheme.outline.copy(alpha = 0.6f) else palette.border
 
     Surface(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .alpha(if (isDoneList) 0.68f else 1f),
         shape = RoundedCornerShape(18.dp),
-        color = palette.background,
-        border = BorderStroke(1.dp, palette.border),
-        shadowElevation = 1.dp
+        color = cardBg,
+        border = BorderStroke(1.dp, cardBorder),
+        shadowElevation = if (isDoneList) 0.dp else 1.dp
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // Topo: Pasta + Pin
+            // Topo: Pasta + Pin + Sininho
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -510,13 +546,34 @@ private fun NoteCard(
                     )
                 }
 
-                if (note.pinned) {
-                    Icon(
-                        imageVector = Icons.Rounded.PushPin,
-                        contentDescription = "Fixada",
-                        tint = extra.accentWarm,
-                        modifier = Modifier.size(16.dp)
-                    )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    if (note.pinned) {
+                        Icon(
+                            imageVector = Icons.Rounded.PushPin,
+                            contentDescription = "Fixada",
+                            tint = extra.accentWarm,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .size(30.dp)
+                            .clip(CircleShape)
+                            .background(if (note.notify) extra.accentAmber else Color.Transparent)
+                            .clickable { onToggleNotify(!note.notify) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = if (note.notify) Icons.Rounded.NotificationsActive else Icons.Rounded.NotificationsNone,
+                            contentDescription = if (note.notify) "Avisos ligados" else "Avisos desligados",
+                            tint = if (note.notify) Color.White else extra.textMuted.copy(alpha = 0.7f),
+                            modifier = Modifier.size(17.dp)
+                        )
+                    }
                 }
             }
 
@@ -525,7 +582,8 @@ private fun NoteCard(
                     text = note.title,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = if (isDoneList) extra.textMuted else MaterialTheme.colorScheme.onSurface,
+                    textDecoration = if (isDoneList) TextDecoration.LineThrough else TextDecoration.None
                 )
             }
 
@@ -533,8 +591,9 @@ private fun NoteCard(
                 val total = note.items.size
                 val done = note.items.count { it.done }
                 val fraction = done.toFloat() / total.toFloat()
+                val orderedItems = remember(note.items) { note.sortedItems }
 
-                // Barra de progresso Terracota -> Âmbar
+                // Barra de progresso Terracota -> Âmbar (ou Esmeralda quando 100% concluída)
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -552,9 +611,11 @@ private fun NoteCard(
                                 .height(6.dp)
                                 .clip(RoundedCornerShape(50))
                                 .background(
-                                    Brush.horizontalGradient(
-                                        listOf(extra.accentWarm, extra.accentAmber)
-                                    )
+                                    if (isDoneList) {
+                                        Brush.horizontalGradient(listOf(PaletteEmerald, PaletteEmerald))
+                                    } else {
+                                        Brush.horizontalGradient(listOf(extra.accentWarm, extra.accentAmber))
+                                    }
                                 )
                         )
                     }
@@ -565,41 +626,75 @@ private fun NoteCard(
                     )
                 }
 
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    note.items.take(5).forEach { item ->
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onToggleItem(item.id, !item.done) }
-                                .padding(vertical = 2.dp)
-                        ) {
-                            Checkbox(
-                                checked = item.done,
-                                onCheckedChange = { onToggleItem(item.id, it) },
-                                modifier = Modifier.size(28.dp),
-                                colors = CheckboxDefaults.colors(
-                                    checkedColor = MaterialTheme.colorScheme.primary
-                                )
-                            )
-                            Spacer(Modifier.width(6.dp))
+                if (isDoneList) {
+                    // Lista 100% concluída: colapsada por padrão com botão discreto para ver itens
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { expandedWhenDone = !expandedWhenDone }
+                            .padding(vertical = 2.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "✓ Lista concluída",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = extra.textMuted
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                text = item.text,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = if (item.done) extra.textMuted else MaterialTheme.colorScheme.onSurface,
-                                textDecoration = if (item.done) TextDecoration.LineThrough else TextDecoration.None,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
+                                text = if (expandedWhenDone) "Ocultar" else "Ver itens",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = extra.textMuted
+                            )
+                            Icon(
+                                imageVector = if (expandedWhenDone) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                                contentDescription = null,
+                                tint = extra.textMuted,
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                     }
-                    if (note.items.size > 5) {
-                        Text(
-                            text = "+ ${note.items.size - 5} item(ns)...",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = extra.textMuted,
-                            modifier = Modifier.padding(start = 34.dp, top = 2.dp)
-                        )
+                }
+
+                if (!isDoneList || expandedWhenDone) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        orderedItems.take(5).forEach { item ->
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onToggleItem(item.id, !item.done) }
+                                    .padding(vertical = 2.dp)
+                            ) {
+                                Checkbox(
+                                    checked = item.done,
+                                    onCheckedChange = { onToggleItem(item.id, it) },
+                                    modifier = Modifier.size(28.dp),
+                                    colors = CheckboxDefaults.colors(
+                                        checkedColor = MaterialTheme.colorScheme.primary
+                                    )
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = item.text,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = if (item.done) extra.textMuted else MaterialTheme.colorScheme.onSurface,
+                                    textDecoration = if (item.done) TextDecoration.LineThrough else TextDecoration.None,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                        if (orderedItems.size > 5) {
+                            Text(
+                                text = "+ ${orderedItems.size - 5} item(ns)...",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = extra.textMuted,
+                                modifier = Modifier.padding(start = 34.dp, top = 2.dp)
+                            )
+                        }
                     }
                 }
             } else if (note.content.isNotBlank()) {

@@ -79,4 +79,26 @@ class RichTextAndLocalRepoTest {
         repo.deleteNote(saved.id)
         assertTrue(repo.notes.value.none { it.id == saved.id })
     }
+
+    @Test
+    fun note_sortedItemsAndFullyCompleted() {
+        val mixed = Note(
+            type = Note.TYPE_CHECKLIST,
+            title = "Mercado",
+            items = listOf(
+                ChecklistItem("1", "Café", true, "John"),
+                ChecklistItem("2", "Leite", false, null),
+                ChecklistItem("3", "Pão", true, "May"),
+                ChecklistItem("4", "Ovos", false, null)
+            )
+        )
+        assertEquals(listOf("2", "4", "1", "3"), mixed.sortedItems.map { it.id })
+        assertEquals(false, mixed.isFullyCompleted)
+
+        val allDone = mixed.copy(items = mixed.items.map { it.copy(done = true) })
+        assertEquals(true, allDone.isFullyCompleted)
+
+        val change = RichTextConverter.computeLastChange(mixed, allDone, "May", 1000L)
+        assertEquals("May marcou 2 itens em \"Mercado\"", change["text"])
+    }
 }

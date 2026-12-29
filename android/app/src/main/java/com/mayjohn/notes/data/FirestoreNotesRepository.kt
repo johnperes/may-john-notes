@@ -104,6 +104,9 @@ class FirestoreNotesRepository(
             updatedAt = now
         )
 
+        val prev = _notes.value.find { it.id == id }
+        val lastChange = RichTextConverter.computeLastChange(prev, saved, persona, now)
+
         val payload = hashMapOf<String, Any?>(
             "type" to saved.type,
             "title" to saved.title,
@@ -112,6 +115,7 @@ class FirestoreNotesRepository(
             "category" to saved.category,
             "color" to saved.color,
             "pinned" to saved.pinned,
+            "notify" to saved.notify,
             "items" to saved.items.map { item ->
                 hashMapOf<String, Any?>(
                     "id" to item.id,
@@ -123,11 +127,17 @@ class FirestoreNotesRepository(
             "createdBy" to saved.createdBy,
             "createdAt" to saved.createdAt,
             "updatedBy" to saved.updatedBy,
-            "updatedAt" to saved.updatedAt
+            "updatedAt" to saved.updatedAt,
+            "lastChange" to lastChange
         )
 
         db.collection("notes").document(id).set(payload, SetOptions.merge()).await()
         return saved
+    }
+
+    override suspend fun setNotify(noteId: String, enabled: Boolean) {
+        if (noteId.isBlank()) return
+        db.collection("notes").document(noteId).update("notify", enabled).await()
     }
 
     override suspend fun toggleChecklistItem(note: Note, itemId: String, checked: Boolean, persona: String) {
@@ -188,6 +198,7 @@ class FirestoreNotesRepository(
             category = getString("category") ?: "ideias",
             color = Note.normalizeColor(getString("color")),
             pinned = getBoolean("pinned") ?: false,
+            notify = getBoolean("notify") ?: false,
             items = items,
             createdBy = getString("createdBy") ?: "May",
             createdAt = getLong("createdAt") ?: 0L,

@@ -15,6 +15,7 @@ import com.mayjohn.notes.data.model.DEFAULT_CATEGORIES
 import com.mayjohn.notes.data.model.Note
 import com.mayjohn.notes.data.model.SyncStatus
 import com.mayjohn.notes.data.model.ThemePreference
+import com.mayjohn.notes.notifications.NotificationHelper
 import com.mayjohn.notes.widget.WidgetStateHelper
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -86,6 +87,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val repo: NotesRepository = if (isLocal) {
             LocalNotesRepository(ctx, onNotesChanged)
         } else {
+            NotificationHelper.schedulePeriodicSync(ctx)
             FirestoreNotesRepository(
                 db = FirebaseFirestore.getInstance(),
                 onPermissionDenied = {
@@ -187,6 +189,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun signOut() {
+        NotificationHelper.cancelPeriodicSync(getApplication())
         authRepository.signOut()
     }
 
@@ -236,6 +239,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val repo = repository ?: return
         viewModelScope.launch {
             repo.toggleChecklistItem(note, itemId, checked, currentPersona())
+        }
+    }
+
+    fun toggleNotify(noteId: String, enabled: Boolean) {
+        val repo = repository ?: return
+        val ctx = getApplication<Application>().applicationContext
+        viewModelScope.launch {
+            repo.setNotify(noteId, enabled)
+            if (enabled) {
+                NotificationHelper.schedulePeriodicSync(ctx)
+                emitToast("🔔 Avisos ligados (verifica a cada ~15 min)")
+            } else {
+                emitToast("🔕 Avisos desligados")
+            }
         }
     }
 

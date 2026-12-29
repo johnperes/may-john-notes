@@ -36,6 +36,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -99,6 +103,7 @@ fun EditorScreen(
     currentPersona: String,
     onSave: suspend (Note) -> Note?,
     onDelete: (String) -> Unit,
+    onRequestNotifPermission: () -> Unit,
     onClose: () -> Unit,
     onToast: (String) -> Unit
 ) {
@@ -111,7 +116,12 @@ fun EditorScreen(
     var category by remember(initialNote.id) { mutableStateOf(initialNote.category) }
     var colorKey by remember(initialNote.id) { mutableStateOf(Note.normalizeColor(initialNote.color)) }
     var pinned by remember(initialNote.id) { mutableStateOf(initialNote.pinned) }
+    var notify by remember(initialNote.id) { mutableStateOf(initialNote.notify) }
     var items by remember(initialNote.id) { mutableStateOf(initialNote.items) }
+    // Se a lista já abre 100% concluída, a seção de concluídos começa colapsada
+    var completedExpanded by remember(initialNote.id) {
+        mutableStateOf(!(initialNote.isChecklist && initialNote.items.isNotEmpty() && initialNote.items.all { it.done }))
+    }
     var createdBy by remember(initialNote.id) { mutableStateOf(initialNote.createdBy.ifBlank { currentPersona }) }
     var createdAt by remember(initialNote.id) { mutableStateOf(initialNote.createdAt) }
     var updatedBy by remember(initialNote.id) { mutableStateOf(initialNote.updatedBy) }
@@ -167,6 +177,7 @@ fun EditorScreen(
                 category = category,
                 color = colorKey,
                 pinned = pinned,
+                notify = notify,
                 items = finalItems,
                 createdBy = createdBy,
                 createdAt = createdAt,
@@ -189,6 +200,7 @@ fun EditorScreen(
                 category = category,
                 color = colorKey,
                 pinned = pinned,
+                notify = notify,
                 items = items,
                 createdBy = createdBy,
                 createdAt = createdAt,
@@ -219,7 +231,7 @@ fun EditorScreen(
     }
 
     // Autosave com debounce de 800ms
-    LaunchedEffect(isDirty, unifiedText.text, checklistTitle, checklistObs, items, category, colorKey, pinned, type) {
+    LaunchedEffect(isDirty, unifiedText.text, checklistTitle, checklistObs, items, category, colorKey, pinned, notify, type) {
         if (isDirty) {
             delay(800)
             persistIfDirty()
@@ -306,6 +318,21 @@ fun EditorScreen(
                             }
                         }
                     }
+                }
+
+                IconButton(
+                    onClick = {
+                        notify = !notify
+                        if (notify) onRequestNotifPermission()
+                        isDirty = true
+                        onToast(if (notify) "🔔 Avisos ligados" else "🔕 Avisos desligados")
+                    }
+                ) {
+                    Icon(
+                        imageVector = if (notify) Icons.Rounded.NotificationsActive else Icons.Rounded.NotificationsNone,
+                        contentDescription = "Avisar mudanças",
+                        tint = if (notify) extra.accentAmber else extra.textMuted
+                    )
                 }
 
                 IconButton(
@@ -611,79 +638,114 @@ fun EditorScreen(
                         }
                     }
 
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items.forEach { item ->
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.65f),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f))
+                    val pendingItems = items.filter { !it.done }
+                    val completedItems = items.filter { it.done }
+
+                    @Composable
+                    fun ChecklistItemRow(item: ChecklistItem) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surface.copy(alpha = if (item.done) 0.45f else 0.72f),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f))
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 6.dp, vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Checkbox(
-                                        checked = item.done,
-                                        onCheckedChange = { checked ->
-                                            items = items.map {
-                                                if (it.id == item.id) {
-                                                    it.copy(
-                                                        done = checked,
-                                                        checkedBy = if (checked) currentPersona else null
-                                                    )
-                                                } else it
-                                            }
-                                            isDirty = true
-                                        },
-                                        colors = CheckboxDefaults.colors(checkedColor = MaterialTheme.colorScheme.primary)
-                                    )
-
-                                    BasicTextField(
-                                        value = item.text,
-                                        onValueChange = { txt ->
-                                            items = items.map { if (it.id == item.id) it.copy(text = txt) else it }
-                                            isDirty = true
-                                        },
-                                        modifier = Modifier.weight(1f),
-                                        textStyle = MaterialTheme.typography.bodyLarge.copy(
-                                            color = if (item.done) extra.textMuted else MaterialTheme.colorScheme.onSurface,
-                                            textDecoration = if (item.done) TextDecoration.LineThrough else TextDecoration.None
-                                        ),
-                                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary)
-                                    )
-
-                                    if (item.done && !item.checkedBy.isNullOrBlank()) {
-                                        val isMay = item.checkedBy == "May"
-                                        Surface(
-                                            shape = RoundedCornerShape(50),
-                                            color = if (isMay) extra.mayBg else extra.johnBg
-                                        ) {
-                                            Text(
-                                                text = item.checkedBy,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = if (isMay) extra.mayText else extra.johnText,
-                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                                            )
+                                Checkbox(
+                                    checked = item.done,
+                                    onCheckedChange = { checked ->
+                                        items = items.map {
+                                            if (it.id == item.id) {
+                                                it.copy(
+                                                    done = checked,
+                                                    checkedBy = if (checked) currentPersona else null
+                                                )
+                                            } else it
                                         }
-                                    }
+                                        isDirty = true
+                                    },
+                                    colors = CheckboxDefaults.colors(checkedColor = MaterialTheme.colorScheme.primary)
+                                )
 
-                                    IconButton(
-                                        onClick = {
-                                            items = items.filterNot { it.id == item.id }
-                                            isDirty = true
-                                        },
-                                        modifier = Modifier.size(32.dp)
+                                BasicTextField(
+                                    value = item.text,
+                                    onValueChange = { txt ->
+                                        items = items.map { if (it.id == item.id) it.copy(text = txt) else it }
+                                        isDirty = true
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                    textStyle = MaterialTheme.typography.bodyLarge.copy(
+                                        color = if (item.done) extra.textMuted else MaterialTheme.colorScheme.onSurface,
+                                        textDecoration = if (item.done) TextDecoration.LineThrough else TextDecoration.None
+                                    ),
+                                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary)
+                                )
+
+                                if (item.done && !item.checkedBy.isNullOrBlank()) {
+                                    val isMay = item.checkedBy == "May"
+                                    Surface(
+                                        shape = RoundedCornerShape(50),
+                                        color = if (isMay) extra.mayBg else extra.johnBg
                                     ) {
-                                        Icon(
-                                            Icons.Rounded.Close,
-                                            contentDescription = "Remover item",
-                                            tint = extra.textMuted,
-                                            modifier = Modifier.size(18.dp)
+                                        Text(
+                                            text = item.checkedBy,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (isMay) extra.mayText else extra.johnText,
+                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                                         )
                                     }
                                 }
+
+                                IconButton(
+                                    onClick = {
+                                        items = items.filterNot { it.id == item.id }
+                                        isDirty = true
+                                    },
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.Close,
+                                        contentDescription = "Remover item",
+                                        tint = extra.textMuted,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        // Pendentes sempre no topo
+                        pendingItems.forEach { item -> ChecklistItemRow(item) }
+
+                        // Concluídos sempre no final (colapsáveis)
+                        if (completedItems.isNotEmpty()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable { completedExpanded = !completedExpanded }
+                                    .padding(top = if (pendingItems.isNotEmpty()) 8.dp else 2.dp, bottom = 2.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "✓ Concluídos (${completedItems.size})",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = extra.textMuted
+                                )
+                                Icon(
+                                    imageVector = if (completedExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                                    contentDescription = if (completedExpanded) "Recolher concluídos" else "Expandir concluídos",
+                                    tint = extra.textMuted,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            if (completedExpanded) {
+                                completedItems.forEach { item -> ChecklistItemRow(item) }
                             }
                         }
                     }

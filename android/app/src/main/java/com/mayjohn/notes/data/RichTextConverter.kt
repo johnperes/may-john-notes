@@ -252,4 +252,53 @@ object RichTextConverter {
 
         return parts.joinToString("\n\n")
     }
+
+    fun computeLastChange(
+        prev: Note?,
+        next: Note,
+        by: String,
+        now: Long = System.currentTimeMillis()
+    ): Map<String, Any> {
+        fun shorten(s: String, max: Int = 60): String {
+            val t = s.trim()
+            return if (t.length > max) "${t.take(max - 1)}…" else t
+        }
+
+        val title = shorten(next.title).ifBlank { "Sem título" }
+        val id = "${now}_${(100000..999999).random()}"
+        fun make(kind: String, text: String) = mapOf(
+            "id" to id,
+            "by" to by,
+            "kind" to kind,
+            "text" to text,
+            "at" to now
+        )
+
+        if (prev == null) {
+            return if (next.isChecklist) {
+                make("created", "$by criou a lista \"$title\" (${next.items.size} itens)")
+            } else {
+                make("created", "$by criou a nota \"$title\"")
+            }
+        }
+
+        if (next.isChecklist) {
+            val prevIds = prev.items.map { it.id }.toSet()
+            val added = next.items.filter { it.id !in prevIds }
+            if (added.isNotEmpty()) {
+                val names = shorten(added.joinToString(", ") { it.text }, 80)
+                return make("items_added", "$by adicionou \"$names\" em \"$title\"")
+            }
+            val prevDone = prev.items.associate { it.id to it.done }
+            val checked = next.items.filter { it.done && prevDone[it.id] == false }
+            if (checked.size == 1) {
+                return make("items_checked", "$by marcou \"${shorten(checked[0].text)}\" em \"$title\"")
+            }
+            if (checked.size > 1) {
+                return make("items_checked", "$by marcou ${checked.size} itens em \"$title\"")
+            }
+        }
+
+        return make("edited", "$by editou \"$title\"")
+    }
 }

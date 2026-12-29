@@ -1,10 +1,14 @@
 package com.mayjohn.notes
 
+import android.Manifest
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -12,8 +16,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -26,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mayjohn.notes.data.model.AuthState
 import com.mayjohn.notes.data.model.ThemePreference
+import com.mayjohn.notes.notifications.NotificationHelper
 import com.mayjohn.notes.ui.MainViewModel
 import com.mayjohn.notes.ui.screens.EditorScreen
 import com.mayjohn.notes.ui.screens.HomeScreen
@@ -66,8 +71,27 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            val notifPermLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.RequestPermission()
+            ) { granted ->
+                if (granted) {
+                    NotificationHelper.schedulePeriodicSync(this@MainActivity)
+                } else {
+                    viewModel.emitToast("Permita notificações nas configurações do app para receber avisos.")
+                }
+            }
+
+            val requestNotifPermissionIfNeeded: () -> Unit = {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                    !NotificationHelper.hasPermission(this@MainActivity)
+                ) {
+                    notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }
+
             MayJohnTheme(darkTheme = darkTheme) {
                 Scaffold(
+                    contentWindowInsets = WindowInsets(0, 0, 0, 0),
                     snackbarHost = { SnackbarHost(snackbarHostState) }
                 ) { _ ->
                     when (val auth = authState) {
@@ -104,6 +128,7 @@ class MainActivity : ComponentActivity() {
                                         currentPersona = auth.persona.ifBlank { "May" },
                                         onSave = { viewModel.saveNote(it) },
                                         onDelete = { viewModel.deleteNote(it) },
+                                        onRequestNotifPermission = requestNotifPermissionIfNeeded,
                                         onClose = { viewModel.closeEditor() },
                                         onToast = { viewModel.emitToast(it) }
                                     )
@@ -125,6 +150,10 @@ class MainActivity : ComponentActivity() {
                                         onNewChecklist = { viewModel.openNew("checklist") },
                                         onToggleCheckItem = { n, itemId, done ->
                                             viewModel.toggleChecklistItem(n, itemId, done)
+                                        },
+                                        onToggleNotify = { noteId, enabled ->
+                                            if (enabled) requestNotifPermissionIfNeeded()
+                                            viewModel.toggleNotify(noteId, enabled)
                                         },
                                         onAddCategory = { name, emoji -> viewModel.addCategory(name, emoji) },
                                         onDeleteCategory = { viewModel.deleteCategory(it) },

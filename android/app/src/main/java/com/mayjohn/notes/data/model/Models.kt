@@ -16,6 +16,7 @@ data class Note(
     val category: String = "ideias",
     val color: String = "default",
     val pinned: Boolean = false,
+    val notify: Boolean = false,
     val items: List<ChecklistItem> = emptyList(),
     val createdBy: String = "May",
     val createdAt: Long = 0L,
@@ -23,6 +24,8 @@ data class Note(
     val updatedAt: Long = 0L
 ) {
     val isChecklist: Boolean get() = type == TYPE_CHECKLIST
+    val isFullyCompleted: Boolean get() = isChecklist && items.isNotEmpty() && items.all { it.done }
+    val sortedItems: List<ChecklistItem> get() = items.sortedBy { it.done }
 
     companion object {
         const val TYPE_NOTE = "note"
