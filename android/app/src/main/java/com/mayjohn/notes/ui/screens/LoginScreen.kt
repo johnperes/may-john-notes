@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,10 +14,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -38,7 +41,9 @@ import com.mayjohn.notes.ui.theme.LocalMayJohnColors
 fun LoginScreen(
     errorMessage: String?,
     hasGoogleServices: Boolean,
+    isSigningIn: Boolean,
     onGoogleSignIn: () -> Unit,
+    onGoogleBrowserSignIn: () -> Unit,
     onLocalDemoMode: () -> Unit
 ) {
     val extra = LocalMayJohnColors.current
@@ -125,6 +130,7 @@ fun LoginScreen(
                 if (hasGoogleServices) {
                     Button(
                         onClick = onGoogleSignIn,
+                        enabled = !isSigningIn,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(52.dp),
@@ -133,11 +139,40 @@ fun LoginScreen(
                             containerColor = MaterialTheme.colorScheme.primary
                         )
                     ) {
-                        Text(
-                            text = "Entrar com Google",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold
-                        )
+                        if (isSigningIn) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(20.dp),
+                                    strokeWidth = 2.2.dp,
+                                    color = MaterialTheme.colorScheme.onPrimary
+                                )
+                                Spacer(Modifier.width(10.dp))
+                                Text(
+                                    text = "Conectando...",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        } else {
+                            Text(
+                                text = "Entrar com Google",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(10.dp))
+
+                    OutlinedButton(
+                        onClick = onGoogleBrowserSignIn,
+                        enabled = !isSigningIn,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(46.dp),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Text("Entrar com Google pelo navegador")
                     }
 
                     Spacer(Modifier.height(10.dp))
@@ -153,6 +188,7 @@ fun LoginScreen(
                         Spacer(Modifier.height(14.dp))
                         OutlinedButton(
                             onClick = onLocalDemoMode,
+                            enabled = !isSigningIn,
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(14.dp)
                         ) {

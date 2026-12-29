@@ -30,6 +30,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val authRepository = AuthRepository(application.applicationContext)
 
     val authState: StateFlow<AuthState> = authRepository.authState
+    val isSigningIn: StateFlow<Boolean> = authRepository.isSigningIn
     val themePreference: StateFlow<ThemePreference> = authRepository.themePreference
 
     private val _notes = MutableStateFlow<List<Note>>(emptyList())
@@ -161,6 +162,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun signInWithGoogle(activity: Activity) {
         viewModelScope.launch {
             authRepository.signInWithGoogle(activity)
+        }
+    }
+
+    fun signInWithGoogleBrowser(activity: Activity) {
+        viewModelScope.launch {
+            authRepository.signInWithGoogleBrowser(activity)
         }
     }
 

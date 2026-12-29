@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withTimeoutOrNull
 
 class AuthRepository(private val context: Context) {
 
@@ -33,6 +34,9 @@ class AuthRepository(private val context: Context) {
 
     private val _authState = MutableStateFlow<AuthState>(AuthState.Loading)
     val authState: StateFlow<AuthState> = _authState.asStateFlow()
+
+    private val _isSigningIn = MutableStateFlow(false)
+    val isSigningIn: StateFlow<Boolean> = _isSigningIn.asStateFlow()
 
     private val _themePreference = MutableStateFlow(loadThemePreference())
     val themePreference: StateFlow<ThemePreference> = _themePreference.asStateFlow()
@@ -54,7 +58,20 @@ class AuthRepository(private val context: Context) {
             _authState.value = AuthState.SignedOut()
             return
         }
-        val user = FirebaseAuth.getInstance().currentUser
+        val auth = FirebaseAuth.getInstance()
+        // Recupera login em andamento caso o Android tenha recriado a Activity ao voltar do navegador
+        val pendingTask = auth.pendingAuthResult
+        if (pendingTask != null) {
+            runCatching {
+                val res = pendingTask.await()
+                val pendingUser = res.user
+                if (pendingUser != null) {
+                    verifyAndFinishFirebaseSignIn(pendingUser.uid, pendingUser.email.orEmpty())
+                    return
+                }
+            }
+        }
+        val user = auth.currentUser
         if (user == null) {
             _authState.value = AuthState.SignedOut()
             return
@@ -92,6 +109,8 @@ class AuthRepository(private val context: Context) {
         }
         val webClientId = context.getString(webClientIdRes)
 
+        _isSigningIn.value = true
+        _authState.value = AuthState.SignedOut(null)
         try {
             val signInWithGoogleOption = GetSignInWithGoogleOption.Builder(webClientId).build()
             val request = GetCredentialRequest.Builder()
@@ -115,21 +134,42 @@ class AuthRepository(private val context: Context) {
                     _authState.value = AuthState.SignedOut("Falha ao concluir login com Google.")
                 }
             } else {
-                signInWithGoogleWebFallback(activity)
+                signInWithGoogleBrowserInternal(activity)
             }
-        } catch (_: GetCredentialCancellationException) {
-            // Usuário fechou a janelinha de escolha de conta
+        } catch (e: GetCredentialCancellationException) {
+            val detail = e.errorMessage?.toString().orEmpty()
+            _authState.value = AuthState.SignedOut(
+                "O seletor Google foi fechado sem concluir${if (detail.isNotBlank()) " ($detail)" else ""}. Tente novamente ou use \"Entrar pelo navegador\" abaixo."
+            )
         } catch (_: GetCredentialException) {
             // Fallback automático via Firebase OAuth (Chrome Custom Tabs) caso Credential Manager falhe
-            signInWithGoogleWebFallback(activity)
+            signInWithGoogleBrowserInternal(activity)
         } catch (e: Exception) {
             _authState.value = AuthState.SignedOut(
                 "Falha no Login Google: ${e.localizedMessage ?: "tente novamente."}"
             )
+        } finally {
+            _isSigningIn.value = false
         }
     }
 
-    private suspend fun signInWithGoogleWebFallback(activity: Activity) {
+    suspend fun signInWithGoogleBrowser(activity: Activity) {
+        if (!isFirebaseAvailable) {
+            _authState.value = AuthState.SignedOut(
+                "Adicione android/app/google-services.json para ativar o Login Google."
+            )
+            return
+        }
+        _isSigningIn.value = true
+        _authState.value = AuthState.SignedOut(null)
+        try {
+            signInWithGoogleBrowserInternal(activity)
+        } finally {
+            _isSigningIn.value = false
+        }
+    }
+
+    private suspend fun signInWithGoogleBrowserInternal(activity: Activity) {
         try {
             val provider = OAuthProvider.newBuilder("google.com")
                 .addCustomParameter("prompt", "select_account")
@@ -145,11 +185,8 @@ class AuthRepository(private val context: Context) {
             }
         } catch (e: Exception) {
             val msg = e.localizedMessage.orEmpty()
-            if (msg.contains("canceled", ignoreCase = true) || msg.contains("cancelled", ignoreCase = true)) {
-                return
-            }
             _authState.value = AuthState.SignedOut(
-                "Falha no Login Google: ${msg.ifBlank { "verifique o SHA-1 no Firebase Console." }}"
+                "Login pelo navegador não concluído: ${msg.ifBlank { "verifique sua conexão e tente novamente." }}"
             )
         }
     }
@@ -157,12 +194,14 @@ class AuthRepository(private val context: Context) {
     private suspend fun verifyAndFinishFirebaseSignIn(uid: String, email: String) {
         var persona = getSavedPersona()
         try {
-            val snap = FirebaseFirestore.getInstance()
-                .collection("profiles")
-                .document(uid)
-                .get()
-                .await()
-            val cloudPersona = snap.getString("persona")
+            val snap = withTimeoutOrNull(5_000L) {
+                FirebaseFirestore.getInstance()
+                    .collection("profiles")
+                    .document(uid)
+                    .get()
+                    .await()
+            }
+            val cloudPersona = snap?.getString("persona")
             if (cloudPersona == "May" || cloudPersona == "John") {
                 persona = cloudPersona
                 prefs.edit().putString(KEY_PERSONA, persona).apply()

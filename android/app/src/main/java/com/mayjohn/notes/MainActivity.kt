@@ -44,6 +44,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val authState by viewModel.authState.collectAsStateWithLifecycle()
+            val isSigningIn by viewModel.isSigningIn.collectAsStateWithLifecycle()
             val notes by viewModel.notes.collectAsStateWithLifecycle()
             val categories by viewModel.categories.collectAsStateWithLifecycle()
             val activeCategory by viewModel.activeCategory.collectAsStateWithLifecycle()
@@ -83,7 +84,9 @@ class MainActivity : ComponentActivity() {
                             LoginScreen(
                                 errorMessage = auth.error,
                                 hasGoogleServices = viewModel.authRepository.isFirebaseAvailable,
+                                isSigningIn = isSigningIn,
                                 onGoogleSignIn = { viewModel.signInWithGoogle(this@MainActivity) },
+                                onGoogleBrowserSignIn = { viewModel.signInWithGoogleBrowser(this@MainActivity) },
                                 onLocalDemoMode = { viewModel.startLocalDemoMode() }
                             )
                         }
