@@ -2,6 +2,9 @@ package com.mayjohn.notes.data
 
 import android.app.Activity
 import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
+import java.security.MessageDigest
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
@@ -138,8 +141,9 @@ class AuthRepository(private val context: Context) {
             }
         } catch (e: GetCredentialCancellationException) {
             val detail = e.errorMessage?.toString().orEmpty()
+            val shaHint = if (BuildConfig.DEBUG) "\nSHA-1 do APK: ${getAppSha1()}" else ""
             _authState.value = AuthState.SignedOut(
-                "O seletor Google foi fechado sem concluir${if (detail.isNotBlank()) " ($detail)" else ""}. Tente novamente ou use \"Entrar pelo navegador\" abaixo."
+                "O seletor Google foi fechado sem concluir${if (detail.isNotBlank()) " ($detail)" else ""}. Tente novamente ou use \"Entrar pelo navegador\" abaixo.$shaHint"
             )
         } catch (_: GetCredentialException) {
             // Fallback automático via Firebase OAuth (Chrome Custom Tabs) caso Credential Manager falhe
@@ -185,11 +189,27 @@ class AuthRepository(private val context: Context) {
             }
         } catch (e: Exception) {
             val msg = e.localizedMessage.orEmpty()
+            val shaHint = if (BuildConfig.DEBUG) "\nSHA-1 do APK: ${getAppSha1()}" else ""
             _authState.value = AuthState.SignedOut(
-                "Login pelo navegador não concluído: ${msg.ifBlank { "verifique sua conexão e tente novamente." }}"
+                "Login pelo navegador não concluído: ${msg.ifBlank { "verifique sua conexão e tente novamente." }}$shaHint"
             )
         }
     }
+
+    @Suppress("DEPRECATION")
+    private fun getAppSha1(): String = runCatching {
+        val pm = context.packageManager
+        val sig = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val info = pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+            info.signingInfo?.apkContentsSigners?.firstOrNull()
+        } else {
+            val info = pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNATURES)
+            info.signatures?.firstOrNull()
+        } ?: return@runCatching "desconhecido"
+        MessageDigest.getInstance("SHA-1")
+            .digest(sig.toByteArray())
+            .joinToString(":") { "%02X".format(it) }
+    }.getOrDefault("erro")
 
     private suspend fun verifyAndFinishFirebaseSignIn(uid: String, email: String) {
         var persona = getSavedPersona()

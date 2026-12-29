@@ -23,6 +23,18 @@ android {
         buildConfigField("boolean", "HAS_GOOGLE_SERVICES", hasGoogleServices.toString())
     }
 
+    val ciKeystore = file("../debug.keystore")
+    if (ciKeystore.exists()) {
+        signingConfigs {
+            getByName("debug") {
+                storeFile = ciKeystore
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
