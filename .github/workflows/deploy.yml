@@ -38,7 +38,7 @@ jobs:
             < js/firebase-config.template.js > js/firebase-config.js
 
       - name: Remove arquivos desnecessários do site
-        run: rm -rf .git .github scripts js/firebase-config.template.js
+        run: rm -rf .git .github scripts android js/firebase-config.template.js
 
       - uses: actions/configure-pages@v5
 

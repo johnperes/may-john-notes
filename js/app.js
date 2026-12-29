@@ -120,21 +120,10 @@ function initApp() {
   bindEvents();
 
   store.onAuthChange = handleAuthChange;
-  store.onNotesChange = (notes, meta = {}) => {
-    if (!summaryDone && !meta.fromCache) {
-      // Primeiro dado confirmado pelo servidor: um único resumo do que mudou enquanto estava fora
-      summaryDone = true;
-      showAwaySummary(notes);
-    } else if (notesInitialized && summaryDone) {
-      detectAndNotify(allNotes, notes);
-    }
-    notesInitialized = true;
+  store.onNotesChange = (notes) => {
     allNotes = notes;
     renderNotes();
     tryOpenPendingNote();
-  };
-  store.onPersonaChange = () => {
-    if ('Notification' in window && Notification.permission === 'granted') startPush();
   };
   store.onCategoriesChange = (cats) => {
     categories = cats;
@@ -255,7 +244,6 @@ function handleAuthChange(user, state, errorMessage) {
     el.profileModal.classList.remove('hidden');
   } else {
     updatePersonaUI(persona);
-    if ('Notification' in window && Notification.permission === 'granted') startPush();
   }
 }
 
@@ -425,7 +413,6 @@ function createNoteCard(note) {
     pin.textContent = '📌';
     right.appendChild(pin);
   }
-  right.appendChild(bell);
   top.appendChild(right);
   card.appendChild(top);
 

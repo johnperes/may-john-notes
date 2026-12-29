@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">May &amp; John</string>
+    <string name="widget_name">May &amp; John • Nota Rápida</string>
+    <string name="widget_description">Veja sua lista ou nota fixada direto na tela inicial</string>
+</resources>

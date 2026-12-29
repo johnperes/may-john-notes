@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Caderno Marfim (#F3F0E9) centralizado na safe-zone (72dp) -->
+    <path
+        android:fillColor="#FFF3F0E9"
+        android:pathData="M34,29 L74,29 A6,6 0 0,1 80,35 L80,76 A6,6 0 0,1 74,82 L34,82 A6,6 0 0,1 28,76 L28,35 A6,6 0 0,1 34,29 Z" />
+
+    <!-- Argolas Terracota (#A63803) e Âmbar (#F27C0E) -->
+    <path
+        android:fillColor="#FFA63803"
+        android:pathData="M37,24 L39,24 A2,2 0 0,1 41,26 L41,32 A2,2 0 0,1 39,34 L37,34 A2,2 0 0,1 35,32 L35,26 A2,2 0 0,1 37,24 Z" />
+    <path
+        android:fillColor="#FFF27C0E"
+        android:pathData="M53,24 L55,24 A2,2 0 0,1 57,26 L57,32 A2,2 0 0,1 55,34 L53,34 A2,2 0 0,1 51,32 L51,26 A2,2 0 0,1 53,24 Z" />
+    <path
+        android:fillColor="#FFA63803"
+        android:pathData="M69,24 L71,24 A2,2 0 0,1 73,26 L73,32 A2,2 0 0,1 71,34 L69,34 A2,2 0 0,1 67,32 L67,26 A2,2 0 0,1 69,24 Z" />
+
+    <!-- Linhas Areia (#CCAD91) -->
+    <path
+        android:strokeColor="#FFCCAD91"
+        android:strokeWidth="3.2"
+        android:strokeLineCap="round"
+        android:pathData="M37,45 L71,45 M37,55 L61,55 M37,65 L54,65" />
+
+    <!-- Coração Marsala (#801525) -->
+    <path
+        android:fillColor="#FF801525"
+        android:pathData="M67.5,63.2 C65.7,61.3 62.7,61.3 60.9,63.2 C59.1,65.1 59.1,68.1 60.9,70.0 L67.5,76.6 L74.1,70.0 C75.9,68.1 75.9,65.1 74.1,63.2 C72.3,61.3 69.3,61.3 67.5,63.2 Z" />
+</vector>

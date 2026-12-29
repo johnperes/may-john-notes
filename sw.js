@@ -1,4 +1,4 @@
-const CACHE_NAME = 'may-john-notes-v10';
+const CACHE_NAME = 'may-john-notes-v11';
 const APP_SHELL = [
   './',
   './index.html',
@@ -37,26 +37,7 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
-self.addEventListener('push', (event) => {
-  let payload = {};
-  try {
-    payload = event.data ? event.data.json() : {};
-  } catch (err) {
-    payload = {};
-  }
-  const d = payload.data || payload.notification || payload;
-  const title = d.title || 'May & John';
-  event.waitUntil(
-    self.registration.showNotification(title, {
-      body: d.body || '',
-      icon: './icons/icon-192.png',
-      badge: './icons/icon-192.png',
-      tag: d.noteId || 'mj',
-      renotify: true,
-      data: { noteId: d.noteId || '' }
-    })
-  );
-});
+// Notificações push desativadas no momento.
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();

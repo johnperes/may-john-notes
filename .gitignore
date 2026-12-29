@@ -1,2 +1,11 @@
 js/firebase-config.js
 node_modules/
+
+# Android
+android/local.properties
+android/app/google-services.json
+android/.gradle/
+android/.idea/
+android/**/build/
+*.jks
+*.keystore
