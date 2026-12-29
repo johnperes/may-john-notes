@@ -6,11 +6,13 @@ import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
-import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import androidx.credentials.exceptions.GetCredentialException
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.GoogleAuthProvider
+import com.google.firebase.auth.OAuthProvider
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.SetOptions
@@ -91,14 +93,9 @@ class AuthRepository(private val context: Context) {
         val webClientId = context.getString(webClientIdRes)
 
         try {
-            val googleIdOption = GetGoogleIdOption.Builder()
-                .setFilterByAuthorizedAccounts(false)
-                .setServerClientId(webClientId)
-                .setAutoSelectEnabled(false)
-                .build()
-
+            val signInWithGoogleOption = GetSignInWithGoogleOption.Builder(webClientId).build()
             val request = GetCredentialRequest.Builder()
-                .addCredentialOption(googleIdOption)
+                .addCredentialOption(signInWithGoogleOption)
                 .build()
 
             val credentialManager = CredentialManager.create(activity)
@@ -118,13 +115,41 @@ class AuthRepository(private val context: Context) {
                     _authState.value = AuthState.SignedOut("Falha ao concluir login com Google.")
                 }
             } else {
-                _authState.value = AuthState.SignedOut("Tipo de credencial Google inesperado.")
+                signInWithGoogleWebFallback(activity)
             }
         } catch (_: GetCredentialCancellationException) {
             // Usuário fechou a janelinha de escolha de conta
+        } catch (_: GetCredentialException) {
+            // Fallback automático via Firebase OAuth (Chrome Custom Tabs) caso Credential Manager falhe
+            signInWithGoogleWebFallback(activity)
         } catch (e: Exception) {
             _authState.value = AuthState.SignedOut(
-                "Falha no Login Google: ${e.localizedMessage ?: "verifique o SHA-1 no Firebase Console."}"
+                "Falha no Login Google: ${e.localizedMessage ?: "tente novamente."}"
+            )
+        }
+    }
+
+    private suspend fun signInWithGoogleWebFallback(activity: Activity) {
+        try {
+            val provider = OAuthProvider.newBuilder("google.com")
+                .addCustomParameter("prompt", "select_account")
+                .build()
+            val authResult = FirebaseAuth.getInstance()
+                .startActivityForSignInWithProvider(activity, provider)
+                .await()
+            val user = authResult.user
+            if (user != null) {
+                verifyAndFinishFirebaseSignIn(user.uid, user.email.orEmpty())
+            } else {
+                _authState.value = AuthState.SignedOut("Falha ao concluir login com Google.")
+            }
+        } catch (e: Exception) {
+            val msg = e.localizedMessage.orEmpty()
+            if (msg.contains("canceled", ignoreCase = true) || msg.contains("cancelled", ignoreCase = true)) {
+                return
+            }
+            _authState.value = AuthState.SignedOut(
+                "Falha no Login Google: ${msg.ifBlank { "verifique o SHA-1 no Firebase Console." }}"
             )
         }
     }
